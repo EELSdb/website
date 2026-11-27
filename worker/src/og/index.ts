@@ -5,6 +5,7 @@ import { digestPlot, type DigestKind } from "./digest";
 import { authorCard, siteCard, spectrumCard, textCard, type Mini } from "./cards";
 import { svgToPng } from "./render";
 import { SITE_HOST } from "../site";
+import { hasProfile } from "../pages/profile";
 
 /** Share cards (og:image), drawn from the page's own data and cached at the edge for a day. */
 export const og = new Hono<AppEnv>();
@@ -120,13 +121,13 @@ og.get("/author/:file{.+\\.png}", (c) =>
   cached(c, async () => {
     const slug = c.req.param("file").slice(0, -4);
     const db = c.env.DB;
-    const person = await db.prepare("SELECT id, display_name, job_title, affiliation, show_details FROM users WHERE slug = ?").bind(slug).first<any>();
+    const person = await db.prepare("SELECT id, display_name, job_title, affiliation, links_json FROM users WHERE slug = ?").bind(slug).first<any>();
     const { results } = await db.prepare(
       `SELECT s.title, s.formula, s.type, s.author_display, substr(s.published_at, 1, 4) AS year, ${SPECTRUM_FILE} AS file
        FROM spectra s WHERE s.${PUBLISHED} AND (s.author_slug = ? OR s.owner_id = ?) ORDER BY s.published_at DESC, s.id DESC`,
     ).bind(slug, person?.id ?? -1).all<any>();
     // The same test as the author page: no page, no card.
-    if (!results.length && !person?.show_details) return null;
+    if (!results.length && !hasProfile(person)) return null;
     const minis: Mini[] = [];
     for (const r of results.filter((r) => r.type !== "zeroloss")) {
       if (minis.length === 3) break;
@@ -136,7 +137,7 @@ og.get("/author/:file{.+\\.png}", (c) =>
     const years = results.map((r) => r.year).filter(Boolean).sort();
     return authorCard({
       name: person?.display_name ?? results[0].author_display,
-      facts: person?.show_details ? [person.job_title, person.affiliation].filter(Boolean).join(" · ") : "",
+      facts: person ? [person.job_title, person.affiliation].filter(Boolean).join(" · ") : "",
       count: results.length,
       since: years[0] ?? null,
       slug,

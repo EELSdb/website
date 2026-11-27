@@ -55,7 +55,6 @@ describe("settings", () => {
       affiliation: "Lab of Spectra",
       orcid: "0000-0001-0000-0001",
       link_github: "@newname",
-      show_details: "1", show_links: "1",
     });
     expect(res.status).toBe(302);
     expect(await env.DB.prepare("SELECT author_display || ' ' || author_slug FROM spectra WHERE slug = 'profile-spectrum'").first()).toEqual({
@@ -73,7 +72,8 @@ describe("settings", () => {
     expect(old.status).toBe(301);
     expect(old.headers.get("location")).toBe("/author/new-name/");
 
-    await post("/account/settings/profile/", cookie, { display_name: "New Name", username: "new-name", job_title: "Postdoc" });
+    // A field left empty is gone from the page; there is no separate switch.
+    await post("/account/settings/profile/", cookie, { display_name: "New Name", username: "new-name" });
     const hidden = await (await get("/author/new-name/")).text();
     expect(hidden).not.toContain("Postdoc");
     expect(hidden).toContain("Profile spectrum");

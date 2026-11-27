@@ -200,6 +200,8 @@ def main():
             "role": "admin" if s["is_admin"] else "user",
             "legacy_email": user["user_email"],
             "use_gravatar": 1,
+            # Their address shows to signed-in people only if they turn it on (ADR 0041).
+            "show_email": 0,
             "legacy_presets_json": json.dumps(presets) if presets else None,
         }))
         for sid in s["favourites"]:

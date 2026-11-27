@@ -3,7 +3,7 @@
 import { SITE, loadBundle } from "../api/format";
 import { formatV2 } from "../api/v2";
 import { decodeEntities } from "./entities";
-import { HAS_PAGE_SQL, STAFF_ROLES } from "./profile";
+import { HAS_PAGE_SQL, STAFF_ROLES, hasProfile } from "./profile";
 import { GRAVATAR_EMAIL_SQL, avatarUrl } from "../auth";
 import { TYPE_NAMES } from "./layout";
 import { spectrumCitation } from "./spectrum";
@@ -109,21 +109,19 @@ export async function spectrumMarkdown(db: D1Database, slug: string) {
 }
 
 export async function authorMarkdown(db: D1Database, slug: string) {
-  const person = await db.prepare("SELECT u.id, u.display_name, u.job_title, u.affiliation, (SELECT i.subject FROM identities i WHERE i.user_id = u.id AND i.provider = 'orcid') AS orcid, u.show_details, u.show_links, u.role FROM users u WHERE u.slug = ?").bind(slug).first<Row>();
+  const person = await db.prepare("SELECT u.id, u.display_name, u.job_title, u.affiliation, (SELECT i.subject FROM identities i WHERE i.user_id = u.id AND i.provider = 'orcid') AS orcid, u.links_json, u.role FROM users u WHERE u.slug = ?").bind(slug).first<Row>();
   const { results } = await db.prepare(
     `SELECT slug, title, type, formula, author_display, published_at FROM spectra
      WHERE status = 'published' AND (author_slug = ? OR owner_id = ?) ORDER BY published_at DESC, id DESC`,
   ).bind(slug, person?.id ?? -1).all<Row>();
-  const details = !!person?.show_details;
-  const links = !!person?.show_links;
   const role = STAFF_ROLES[person?.role];
-  if (!results.length && !details && !links && !role) return null;
+  if (!results.length && !hasProfile(person) && !role) return null;
   const name = person?.display_name ?? results[0].author_display;
   const news = await authorNews(db, slug, person?.id ?? null);
   return [
     `# ${name}`,
     role && `${role} of the EELS Data Base.`,
-    list([...(details ? [["Job title", person!.job_title], ["Affiliation", person!.affiliation]] : []), ...(links ? [["ORCID", person!.orcid && `https://orcid.org/${person!.orcid}`]] : [])] as [string, any][]),
+    person && list([["Job title", person.job_title], ["Affiliation", person.affiliation], ["ORCID", person.orcid && `https://orcid.org/${person.orcid}`]] as [string, any][]),
     `- Web page: ${SITE}/author/${slug}/`,
     results.length > 0 && `## Contributed spectra (${results.length})`,
     results.map((s) => `- [${s.title}](${SITE}/spectra/${encodeURIComponent(s.slug)}.md): ${TYPE_NAMES[s.type] ?? s.type}${s.formula ? `, ${s.formula}` : ""}, ${String(s.published_at).slice(0, 10)}`).join("\n"),

@@ -31,7 +31,7 @@ export function Field(props: { name: string; label: string; errors: Profile; hin
 }
 
 export async function storedProfile(db: D1Database, userId: number): Promise<Profile> {
-  const row = await db.prepare("SELECT display_name, slug, job_title, affiliation, links_json, avatar_key, use_gravatar, show_details, show_links FROM users WHERE id = ?")
+  const row = await db.prepare("SELECT display_name, slug, job_title, affiliation, links_json, avatar_key, use_gravatar, allow_contact, show_email FROM users WHERE id = ?")
     .bind(userId).first<any>();
   return {
     display_name: row.display_name ?? "",
@@ -39,15 +39,15 @@ export async function storedProfile(db: D1Database, userId: number): Promise<Pro
     job_title: row.job_title ?? "",
     affiliation: row.affiliation ?? "",
     picture: row.avatar_key ? "upload" : row.use_gravatar ? "gravatar" : "initials",
-    show_details: row.show_details ? "1" : "",
-    show_links: row.show_links ? "1" : "",
+    allow_contact: row.allow_contact ? "1" : "",
+    show_email: row.show_email ? "1" : "",
     ...Object.fromEntries(Object.entries(parseLinks(row.links_json)).map(([k, v]) => [`link_${k}`, v])),
   };
 }
 
 const mine = (who: string) => (who === "your" ? "my" : "their");
 
-/** Name, username, job title and affiliation, with the switch for showing the last two. */
+/** Name, username, job title and affiliation. */
 export function DetailsFields(props: { v: Profile; errors: Profile; origin: string; who: string }) {
   const { v, errors } = props;
   const page = `${props.origin}/author/${v.username || "username"}/`;
@@ -67,12 +67,19 @@ export function DetailsFields(props: { v: Profile; errors: Profile; origin: stri
           <input id="f-affiliation" name="affiliation" type="text" maxlength={200} value={v.affiliation} autocomplete="organization" />
         </Field>
       </div>
-      <Field name="show_details" label="Public" errors={errors}>
-        <label class="check">
-          <input id="f-show_details" type="checkbox" name="show_details" value="1" checked={!!v.show_details} /> Show {mine(props.who)} job title and affiliation on {mine(props.who)} author page
-        </label>
-      </Field>
     </>
+  );
+}
+
+/** Whether signed-in people can email the person through their author page, and see their address there. */
+export function ContactFields(props: { v: Profile; who: string }) {
+  const me = props.who === "your" ? "me" : "them";
+  return (
+    <div class="field">
+      <label class="check"><input type="checkbox" name="allow_contact" value="1" checked={!!props.v.allow_contact} /> Let signed-in people email {me} through a form on {mine(props.who)} author page</label>
+      <label class="check"><input type="checkbox" name="show_email" value="1" checked={!!props.v.show_email} /> Show {mine(props.who)} primary email address on {mine(props.who)} author page to signed-in people</label>
+      <p class="hint">Both need a confirmed address. The form sends the message to the primary address, with the sender's address to reply to.</p>
+    </div>
   );
 }
 
@@ -119,11 +126,6 @@ export function LinkFields(props: { v: Profile; errors: Profile; orcid: string |
           <LinkRow name={f.key} field={`link_${f.key}`} label={f.label} value={v[`link_${f.key}`] ?? ""} placeholder={`${f.label}: ${f.placeholder}`} errors={errors} />
         ))}
       </div>
-      <Field name="show_links" label="Public" errors={errors}>
-        <label class="check">
-          <input id="f-show_links" type="checkbox" name="show_links" value="1" checked={!!v.show_links} /> Show {mine(props.who)} web pages, ORCID iD and social accounts on {mine(props.who)} author page
-        </label>
-      </Field>
     </>
   );
 }
@@ -190,6 +192,8 @@ export function ProfileFields(props: { v: Profile; errors: Profile; origin: stri
   return (
     <>
       <DetailsFields v={props.v} errors={props.errors} origin={props.origin} who={props.who} />
+      <h3>How people can reach them</h3>
+      <ContactFields v={props.v} who={props.who} />
       <h3>Links</h3>
       <LinkFields v={props.v} errors={props.errors} orcid={props.orcid} linkNext={props.linkNext} who={props.who} />
     </>
@@ -260,7 +264,6 @@ export async function saveProfile(env: Env, userId: number, body: Record<string,
   } else if (!values.username && stored.username) {
     errors.username = "The username is part of the author page address, so it cannot be empty.";
   }
-  if ((values.show_details || values.show_links) && !username && !errors.username) errors.username = "Choose a username for the public profile address.";
 
   const links: Record<string, string> = {};
   for (const f of LINK_FIELDS) {
@@ -275,17 +278,16 @@ export async function saveProfile(env: Env, userId: number, body: Record<string,
   }
 
   const statements = [
-    db.prepare("UPDATE users SET display_name = ?, job_title = ?, affiliation = ?, links_json = ?, show_details = ?, show_links = ?, slug = ? WHERE id = ?").bind(
+    db.prepare("UPDATE users SET display_name = ?, job_title = ?, affiliation = ?, links_json = ?, allow_contact = ?, show_email = ?, slug = ? WHERE id = ?").bind(
       name, text(body.job_title, 100) || null, text(body.affiliation, 200) || null,
-      Object.keys(links).length ? JSON.stringify(links) : null, values.show_details ? 1 : 0, values.show_links ? 1 : 0, username, userId,
+      Object.keys(links).length ? JSON.stringify(links) : null, values.allow_contact ? 1 : 0, values.show_email ? 1 : 0, username, userId,
     ),
-    // Spectra carry the author's name and address for the API and listings. Showing links publishes the ORCID iD in
-    // harvested metadata, so that counts as a change to the spectra too.
+    // Spectra carry the author's name and address for the API and listings.
     db.prepare(
       `UPDATE spectra SET author_display = ?1, author_slug = COALESCE(?2, author_slug),
-         updated_at = CASE WHEN author_display IS NOT ?1 OR author_slug IS NOT COALESCE(?2, author_slug) OR ?3 THEN datetime('now') ELSE updated_at END
-       WHERE owner_id = ?4`,
-    ).bind(name, username, (values.show_links ? "1" : "") !== stored.show_links ? 1 : 0, userId),
+         updated_at = CASE WHEN author_display IS NOT ?1 OR author_slug IS NOT COALESCE(?2, author_slug) THEN datetime('now') ELSE updated_at END
+       WHERE owner_id = ?3`,
+    ).bind(name, username, userId),
   ];
   if (username && stored.username && username !== stored.username) {
     statements.push(

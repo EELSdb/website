@@ -9,7 +9,7 @@ import { MAX_SECOND_STEP_FAILURES, makeRecoveryCodes, matchingStep, newSecret, o
 import { HAS_PAGE_SQL } from "./profile";
 import { LicenceSection } from "../admin-users";
 import { AccountLayout, SETTINGS_PAGES, type AccountPage, type Notice } from "./layout";
-import { DetailsFields, EmailList, LinkFields, PictureChoice, VERIFY_HOURS, MAX_EMAILS_PER_DAY, addEmail, allowEmail, emailOf, makePrimary, pictureState, removeEmail, resendVerification, saveProfile, storedProfile, text, type EmailRow, type Profile } from "../account-edit";
+import { ContactFields, DetailsFields, EmailList, LinkFields, PictureChoice, VERIFY_HOURS, MAX_EMAILS_PER_DAY, addEmail, allowEmail, emailOf, makePrimary, pictureState, removeEmail, resendVerification, saveProfile, storedProfile, text, type EmailRow, type Profile } from "../account-edit";
 
 export const settings = new Hono<AppEnv>();
 type C = Context<AppEnv>;
@@ -114,7 +114,7 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
         {hasPage ? (
           <p><a class="button secondary" href={`/author/${user.slug}/`}>View public profile</a></p>
         ) : (
-          <p class="hint">Your public page appears once you have a username and your first spectrum is published, or you show your details or links.</p>
+          <p class="hint">Your public page appears once you have a username and your first spectrum is published, or you fill in a job title, affiliation or link. Everything you fill in below shows on it.</p>
         )}
         <form method="post" action="/account/settings/profile/" enctype="multipart/form-data" class="profile-form">
           {Object.keys(errors).length > 0 && <p class="notice error-summary" role="alert">Some fields need attention. Nothing was saved.</p>}
@@ -125,6 +125,11 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
           <section class="settings-section settings-form" aria-labelledby="h-profile">
             <h2 id="h-profile">Details</h2>
             <DetailsFields v={v} errors={errors} origin={origin} who="your" />
+          </section>
+
+          <section class="settings-section settings-form" aria-labelledby="h-contact" id="contact">
+            <h2 id="h-contact">How people can reach you</h2>
+            <ContactFields v={v} who="your" />
           </section>
 
           <section class="settings-section settings-form" aria-labelledby="h-links">
@@ -141,7 +146,7 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
 <>
         <section class="settings-section" aria-labelledby="h-addr">
           <h2 id="h-addr">Addresses</h2>
-          <p class="hint">The primary address is used for your avatar and for messages about your submissions. Addresses are never shown on the site.</p>
+          <p class="hint">The primary address is used for your avatar, for messages about your submissions and for messages people send you through the site. Addresses are not shown on the site unless you choose to under <a href={pageUrl("profile") + "#contact"}>Profile, Contact</a>.</p>
           {emails.length > 0 && <EmailList emails={emails as EmailRow[]} base="/account/settings/emails" />}
           {recent ? (
             <form method="post" action="/account/settings/emails/" class="inline-form">

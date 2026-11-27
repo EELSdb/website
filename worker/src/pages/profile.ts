@@ -98,8 +98,13 @@ export const parseLinks = (json: string | null): Record<string, string> => {
 export const STAFF_ROLES: Record<string, string> = { admin: "Administrator", moderator: "Moderator" };
 
 /**
- * SQL for "this user (alias u) has a public page at /author/{slug}/": a contributor, a public profile, or a moderator
- * or admin, whose name the site shows anyway. Other accounts stay unlisted.
+ * SQL for "this user (alias u) has a public page at /author/{slug}/": a contributor, someone who filled in a job title,
+ * affiliation or links, or a moderator or admin, whose name the site shows anyway. Other accounts stay unlisted.
+ * Keep in step with `hasProfile`.
  */
-export const HAS_PAGE_SQL = `(u.slug IS NOT NULL AND (u.show_details OR u.show_links OR u.role IN ('moderator', 'admin') OR EXISTS (
+export const HAS_PAGE_SQL = `(u.slug IS NOT NULL AND (u.job_title IS NOT NULL OR u.affiliation IS NOT NULL OR u.links_json IS NOT NULL OR u.role IN ('moderator', 'admin') OR EXISTS (
   SELECT 1 FROM spectra s WHERE s.status = 'published' AND (s.author_slug = u.slug OR s.owner_id = u.id))))`;
+
+/** Whether a person filled in anything for their author page; the same test as HAS_PAGE_SQL. */
+export const hasProfile = (p: { job_title?: string | null; affiliation?: string | null; links_json?: string | null } | null | undefined) =>
+  !!(p && (p.job_title || p.affiliation || p.links_json));

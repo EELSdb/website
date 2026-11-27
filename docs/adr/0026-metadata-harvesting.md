@@ -12,7 +12,7 @@ Recherche Data Gouv is the national research data platform of France and runs on
 ## Decision
 
 - One mapping module, `worker/src/api/metadata.ts`, serves all formats. `toRecord(bundle)` builds a format-neutral record from the same queries as API v2, never v1. Four serialisers turn the record into Dublin Core, DataCite, DCAT-AP JSON-LD and schema.org JSON-LD.
-- The identifiers are page URLs. The DOI of the EELSdb paper is a related identifier. A creator entry includes an ORCID iD only when the user shows their links publicly. The publisher is "EELSdb", as an organisation. Each spectrum carries its own licence ([ADR 0023](/docs/adr/0023-licences/)).
+- The identifiers are page URLs. The DOI of the EELSdb paper is a related identifier. A creator entry includes an ORCID iD when the user has linked an ORCID sign-in. The publisher is "EELSdb", as an organisation. Each spectrum carries its own licence ([ADR 0023](/docs/adr/0023-licences/)).
 - OAI-PMH runs at `https://api.eelsdb.eu/oai` and accepts GET and POST.
   - It supports all six verbs.
   - Identifiers have the form `oai:eelsdb.eu:{id}`.

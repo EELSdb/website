@@ -211,7 +211,7 @@ All formats describe a spectrum with the same values:
 | Files | `dc:format` (media types) | `format` (media types) | `dcat:distribution` | `distribution` |
 
 - The subjects are the technique, the spectrum type, the formula, the elements, the edges (such as `Fe L2,3`) and the keywords.
-- The contributor's ORCID iD is included only if they show their links on their public profile.
+- The contributor's ORCID iD is included when they have linked an ORCID sign-in to their account.
 - The paper is a DOI where there is one, else its address. Its citation text is included where EELSdb has it.
 - Each record states its own licence. Most are [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - If a spectrum has no description, the description names its type and formula.

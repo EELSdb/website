@@ -138,7 +138,7 @@ describe("news pages", () => {
   it("links the archive's recorded author to their account, also after a rename", async () => {
     const byline = async () => (await (await page("/news/hyperspy/")).text()).match(/<p class="muted news-byline">.*?<\/p>/)![0];
     expect(await byline()).toMatch(/<span class="by"><span class="av av-[a-e]" aria-hidden="true">CE<\/span><span class="by-name">Chris Ewels<\/span><\/span>/);
-    await env.DB.prepare("INSERT INTO users (id, display_name, slug, show_details) VALUES (?, 'Chris Ewels', 'chris-ewels', 1)").bind(CHRIS).run();
+    await env.DB.prepare("INSERT INTO users (id, display_name, slug, affiliation) VALUES (?, 'Chris Ewels', 'chris-ewels', 'IMN')").bind(CHRIS).run();
     expect(await byline()).toMatch(/<a class="by" href="\/author\/chris-ewels\/"><span class="av av-[a-e]" aria-hidden="true">CE<\/span><span class="by-name">Chris Ewels<\/span><\/a>/);
     expect(await (await page("/author/chris-ewels/")).text()).toContain('href="/news/hyperspy/"');
     await env.DB.batch([
@@ -207,7 +207,7 @@ describe("writing news", () => {
     const mod = await sessionFor(MOD);
     await sessionFor(USER, { email: true });
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO users (id, display_name, slug, show_details, avatar_key) VALUES (?, 'News Writer', 'news-writer', 1, '9910103/face.webp')").bind(WRITER),
+      env.DB.prepare("INSERT INTO users (id, display_name, slug, job_title, avatar_key) VALUES (?, 'News Writer', 'news-writer', 'Writer', '9910103/face.webp')").bind(WRITER),
       env.DB.prepare("UPDATE users SET use_gravatar = 1 WHERE id = ?").bind(USER.id),
     ]);
     await form("/admin/news/new/", mod, article({ title: "Byline article", slug: "byline-article", action: "publish", authors: JSON.stringify([{ id: WRITER }, { id: USER.id }, { name: "Guest Writer" }]) }));
@@ -220,7 +220,7 @@ describe("writing news", () => {
     expect(html).not.toContain("gravatar.com");
 
     const author = await (await page("/author/news-writer/")).text();
-    expect(author).toContain("<h2>News</h2>");
+    expect(author).toMatch(/<h2>News articles by (<!-- -->)?News Writer<\/h2>/);
     expect(author).toContain('href="/news/byline-article/"');
     expect(author).not.toContain("writer-draft");
     expect(await (await page("/author/news-writer.md")).text()).toContain("## News (1)\n\n- [Byline article](https://eelsdb.eu/news/byline-article.md): 2026-11-06\n");

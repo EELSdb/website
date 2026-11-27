@@ -35,7 +35,7 @@ describe("API v2 updated_since", () => {
     expect((await fetchUrl("https://api.eelsdb.eu/v2/spectra?updated_since=yesterday")).status).toBe(400);
   });
 
-  it("counts a change to the author's name or public links, not a profile save that changes neither", async () => {
+  it("counts a change to the author's name, not a profile save that leaves it", async () => {
     const cookie = await sessionFor({ id: 9940002, display_name: "Name Before", slug: "name-before" });
     await run("UPDATE spectra SET owner_id = 9940002, author_display = 'Name Before', author_slug = 'name-before', updated_at = NULL WHERE id = 21751");
     const save = (body: Record<string, string>) =>
@@ -49,9 +49,6 @@ describe("API v2 updated_since", () => {
     await save({ display_name: "Name Before" });
     expect(await updated()).toBeNull();
     await save({ display_name: "Name After" });
-    expect(await updated()).not.toBeNull();
-    await run("UPDATE spectra SET updated_at = NULL WHERE id = 21751");
-    await save({ display_name: "Name After", show_links: "1" });
     expect(await updated()).not.toBeNull();
   });
 
@@ -210,13 +207,12 @@ describe("schema.org and the sitemap", () => {
     expect(jsonLdScript({ a: "</script>" })).toBe('{"a":"\\u003c/script>"}');
   });
 
-  it("names the author's ORCID iD only when their profile shows links", async () => {
-    await run("INSERT INTO users (id, display_name, slug, show_links) VALUES (9940001, 'Orcid Person', 'orcid-person', 0)");
-    await run("INSERT INTO identities (user_id, provider, subject) VALUES (9940001, 'orcid', '0000-0002-1825-0097')");
+  it("names the author's ORCID iD once they link an ORCID sign-in", async () => {
+    await run("INSERT INTO users (id, display_name, slug) VALUES (9940001, 'Orcid Person', 'orcid-person')");
     await run("UPDATE spectra SET owner_id = 9940001 WHERE id = 22236");
     const creator = async () => ldBlocks(await (await fetchUrl("https://eelsdb.eu/spectra/mlc-nanotube-ylas-tas2/")).text())[0].creator;
     expect((await creator())["@id"]).toBeUndefined();
-    await run("UPDATE users SET show_links = 1 WHERE id = 9940001");
+    await run("INSERT INTO identities (user_id, provider, subject) VALUES (9940001, 'orcid', '0000-0002-1825-0097')");
     expect((await creator())["@id"]).toBe("https://orcid.org/0000-0002-1825-0097");
     expect(await oai("verb=GetRecord&identifier=oai:eelsdb.eu:22236&metadataPrefix=oai_datacite")).toContain(
       '<nameIdentifier nameIdentifierScheme="ORCID" schemeURI="https://orcid.org">https://orcid.org/0000-0002-1825-0097</nameIdentifier>',

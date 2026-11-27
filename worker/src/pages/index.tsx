@@ -25,7 +25,7 @@ import { relatedSpectraJson, suggestSpectra } from "./suggest";
 import { spectrumUsagePage, statsPage } from "./stats";
 import { recordPage } from "../usage";
 import { settings } from "./settings";
-import { HAS_PAGE_SQL, LINK_FIELDS, STAFF_ROLES, linkText, linkUrl, parseLinks } from "./profile";
+import { HAS_PAGE_SQL, LINK_FIELDS, STAFF_ROLES, hasProfile, linkText, linkUrl, parseLinks } from "./profile";
 import { LinkIcon } from "./link-icons";
 import { authorSlug } from "../submit/store";
 import { decodeEntities } from "./entities";
@@ -246,8 +246,8 @@ async function authorPage(c: C) {
   const slug = c.req.param("slug");
   const db = c.env.DB;
   const person = await db.prepare(
-    `SELECT u.id, u.display_name, u.job_title, u.affiliation, (SELECT i.subject FROM identities i WHERE i.user_id = u.id AND i.provider = 'orcid') AS orcid, u.links_json, u.use_gravatar, u.show_details, u.show_links, u.avatar_key, u.role,
-            CASE WHEN u.use_gravatar THEN ${GRAVATAR_EMAIL_SQL} END AS email
+    `SELECT u.id, u.display_name, u.job_title, u.affiliation, (SELECT i.subject FROM identities i WHERE i.user_id = u.id AND i.provider = 'orcid') AS orcid, u.links_json, u.use_gravatar, u.avatar_key, u.role,
+            u.allow_contact, u.show_email, ${GRAVATAR_EMAIL_SQL} AS address
      FROM users u WHERE u.slug = ?`,
   ).bind(slug).first<any>();
   if (!person) {
@@ -258,16 +258,22 @@ async function authorPage(c: C) {
     `SELECT slug, title, type, formula, author_display, published_at FROM spectra
      WHERE status = 'published' AND (author_slug = ? OR owner_id = ?) ORDER BY published_at DESC, id DESC`,
   ).bind(slug, person?.id ?? -1).all<any>();
-  const showDetails = !!person?.show_details;
-  const showLinks = !!person?.show_links;
   const role = STAFF_ROLES[person?.role];
-  if (!results.length && !showDetails && !showLinks && !role) return c.notFound();
+  if (!results.length && !hasProfile(person) && !role) return c.notFound();
   const name = person?.display_name ?? results[0].author_display;
-  const links = showLinks ? parseLinks(person.links_json) : {};
-  const [avatar, news] = await Promise.all([person ? avatarUrl(person.avatar_key, person.email, person.use_gravatar) : null, authorNews(db, slug!, person?.id ?? null)]);
-  const facts = (showDetails ? [person.job_title, person.affiliation] : []).filter(Boolean).join(" · ");
+  const links = person ? parseLinks(person.links_json) : {};
+  const [avatar, news] = await Promise.all([person ? avatarUrl(person.avatar_key, person.address, person.use_gravatar) : null, authorNews(db, slug!, person?.id ?? null)]);
+  const viewer = c.get("user");
+  const own = !!person && viewer?.id === person.id;
+  const edit = own ? "/account/settings/profile/" : person && viewer?.role === "admin" ? `/admin/users/${person.id}/` : null;
+  const contactable = !!person?.allow_contact && !!person.address && !own;
+  const shownEmail = viewer && person?.show_email ? person.address : null;
+  const facts = (person ? [person.job_title, person.affiliation] : []).filter(Boolean).join(" · ");
   return c.html(
-    <Layout user={c.get("user")} title={name} path="/author/" card={`author/${encodeURIComponent(slug!)}`} head={mdLink(`/author/${slug}.md`)}>
+    <Layout user={viewer} title={name} path="/author/" card={`author/${encodeURIComponent(slug!)}`} head={mdLink(`/author/${slug}.md`)}>
+      {c.req.query("notice") === "sent" && contactable && (
+        <p class="notice success" role="status">Message sent. {name} replies to your email address if they want to.</p>
+      )}
       <div class="profile-head">
         <Avatar name={name} seed={slug!} src={avatar?.replace("s=64", "s=160")} class="av-large" />
         <div>
@@ -276,7 +282,7 @@ async function authorPage(c: C) {
             {role && <span class="chip role-badge" title={`${role} of the EELS Data Base`}>{role}</span>}
           </h1>
           {facts && <p class="lede profile-facts">{facts}</p>}
-          {showLinks && (person.orcid || Object.keys(links).length > 0) && (
+          {person && (person.orcid || Object.keys(links).length > 0) && (
             <ul class="profile-links">
               {person.orcid && <li><a href={`https://orcid.org/${person.orcid}`} rel="me"><LinkIcon name="orcid" />ORCID {person.orcid}</a></li>}
               {LINK_FIELDS.filter((f) => links[f.key]).map((f) => (
@@ -284,7 +290,15 @@ async function authorPage(c: C) {
               ))}
             </ul>
           )}
+          {shownEmail && <p class="profile-email"><a href={`mailto:${shownEmail}`}>{shownEmail}</a></p>}
+          {contactable &&
+            (viewer ? (
+              <p><a class="button secondary" href={`/author/${slug}/contact/`}>Contact {name}</a></p>
+            ) : (
+              <p class="hint"><a href={`/login/?next=${encodeURIComponent(`/author/${slug}/contact/`)}`}>Sign in</a> to contact {name} through EELSdb.</p>
+            ))}
         </div>
+        {edit && <a class="button secondary profile-edit" href={edit}>Edit</a>}
       </div>
       {results.length ? (
         <>
@@ -315,7 +329,7 @@ async function authorPage(c: C) {
       )}
       {news.length > 0 && (
         <>
-          <h2>News</h2>
+          <h2>News articles by {name}</h2>
           <div class="table-scroll">
             <table>
               <thead>

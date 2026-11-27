@@ -39,4 +39,4 @@ Your [account page](/account/) lists your favourite spectra.
 ## Find a contributor's spectra
 
 Click the contributor's name on a spectrum page.
-Their author page lists every spectrum they contributed, and the parts of their profile (picture, job title and affiliation, links) that they chose to show.
+Their author page lists every spectrum they contributed, and the profile details they filled in (picture, job title and affiliation, links). To ask them about a spectrum, sign in and click **Contact** on their author page. EELSdb emails them your message and your email address, so they can reply to you. The button is missing if they turned contact off.

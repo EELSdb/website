@@ -120,9 +120,9 @@ describe("profile", () => {
     expect(await log(p.id)).toEqual([]);
     expect(other.id).not.toBe(p.id);
 
-    const ok = await post(`/admin/users/${p.id}/profile/`, a.cookie, { display_name: "New Name", username: "new-name", job_title: "Microscopist", show_details: "1", show_links: "1" });
+    const ok = await post(`/admin/users/${p.id}/profile/`, a.cookie, { display_name: "New Name", username: "new-name", job_title: "Microscopist", allow_contact: "1", show_email: "1" });
     expect(ok.headers.get("location")).toBe(`/admin/users/${p.id}/?notice=profile`);
-    expect(await row<any>("SELECT display_name, slug, job_title, show_details FROM users WHERE id = ?", p.id)).toEqual({ display_name: "New Name", slug: "new-name", job_title: "Microscopist", show_details: 1 });
+    expect(await row<any>("SELECT display_name, slug, job_title FROM users WHERE id = ?", p.id)).toEqual({ display_name: "New Name", slug: "new-name", job_title: "Microscopist" });
     expect(await row("SELECT slug FROM user_slug_history WHERE user_id = ?", p.id).then((r: any) => r.slug)).toBe("old-name");
     const entries = await log(p.id);
     expect(entries.map((e) => e.action)).toEqual(["profile_edited"]);
@@ -145,13 +145,13 @@ describe("profile", () => {
     expect(page).not.toContain("/avatar/remove/");
     expect(page).not.toContain("/gravatar/");
 
-    expect((await post(`/admin/users/${p.id}/profile/`, a.cookie, { display_name: `Person ${p.id}`, picture: "initials" })).headers.get("location")).toBe(`/admin/users/${p.id}/?notice=profile`);
+    expect((await post(`/admin/users/${p.id}/profile/`, a.cookie, { display_name: `Person ${p.id}`, picture: "initials", allow_contact: "1", show_email: "1" })).headers.get("location")).toBe(`/admin/users/${p.id}/?notice=profile`);
     expect(await row<any>("SELECT avatar_key, use_gravatar FROM users WHERE id = ?", p.id)).toEqual({ avatar_key: null, use_gravatar: 0 });
     expect(await env.FILES.get(`avatars/${p.id}/pic.png`)).toBeNull();
     expect((await log(p.id)).map((e) => e.action)).toEqual(["avatar_removed"]);
 
     const g = await withPicture();
-    await post(`/admin/users/${g.id}/profile/`, a.cookie, { display_name: `Person ${g.id}`, picture: "gravatar" });
+    await post(`/admin/users/${g.id}/profile/`, a.cookie, { display_name: `Person ${g.id}`, picture: "gravatar", allow_contact: "1", show_email: "1" });
     expect(await row<any>("SELECT avatar_key, use_gravatar FROM users WHERE id = ?", g.id)).toEqual({ avatar_key: null, use_gravatar: 1 });
     expect(await env.FILES.get(`avatars/${g.id}/pic.png`)).toBeNull();
     const entries = await log(g.id);

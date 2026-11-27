@@ -132,11 +132,11 @@ export function toRecord(b: SpectrumBundle, orcid: string | null = null): MetaRe
   };
 }
 
-/** ORCID iDs of the spectra's owners who show their links on their public profile. */
+/** ORCID iDs of the spectra's owners, from a linked ORCID sign-in. */
 export async function creatorOrcids(db: D1Database, ids: number[]) {
   const { results } = await db
     .prepare(
-      `SELECT s.id, i.subject AS orcid FROM spectra s JOIN users u ON u.id = s.owner_id AND u.show_links
+      `SELECT s.id, i.subject AS orcid FROM spectra s JOIN users u ON u.id = s.owner_id
        JOIN identities i ON i.user_id = u.id AND i.provider = 'orcid' WHERE s.id IN (SELECT value FROM json_each(?))`,
     )
     .bind(JSON.stringify(ids))

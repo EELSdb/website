@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { type AppEnv, type User } from "./auth";
+import { GRAVATAR_EMAIL_SQL, requireUser, type AppEnv, type User } from "./auth";
+import { HAS_PAGE_SQL } from "./pages/profile";
 import { emailIsLogOnly, sendEmail } from "./email";
 import { getSettings, twoStepRequired } from "./settings";
 import { AccountLayout, Avatar, Layout } from "./pages/layout";
@@ -198,6 +199,113 @@ contact.post("/contact/", async (c) => {
   const status = !to.length ? "no_recipient" : delivered === to.length ? "sent" : delivered ? "partial" : "failed";
   await c.env.DB.prepare("UPDATE contact_messages SET status = ?, recipients = ?, delivered = ? WHERE id = ?").bind(status, to.length, delivered, id).run();
   return c.redirect("/contact/sent/", 303);
+});
+
+type Recipient = { id: number; display_name: string; slug: string; address: string };
+
+/** Someone with an author page who lets signed-in people contact them, and has a confirmed address to receive it. */
+const recipient = (db: D1Database, slug: string) =>
+  db.prepare(`SELECT u.id, u.display_name, u.slug, ${GRAVATAR_EMAIL_SQL} AS address FROM users u WHERE u.slug = ? AND u.allow_contact = 1 AND ${HAS_PAGE_SQL}`)
+    .bind(slug).first<Recipient>().then((r) => (r?.address ? r : null));
+
+function UserContactPage(props: { user: User; to: Recipient; from: string | null; message?: string; errors: Record<string, string>; siteKey?: string; logOnly: boolean }) {
+  const { to, errors } = props;
+  const back = `/author/${to.slug}/`;
+  return (
+    <Layout
+      title={`Contact ${to.display_name}`}
+      path="/author/"
+      user={props.user}
+      head={props.siteKey && <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+    >
+      <div class="prose contact">
+        <p><a href={back}>← {to.display_name}</a></p>
+        <h1>Contact {to.display_name}</h1>
+        {props.from ? (
+          <>
+            <p class="lede">
+              EELSdb emails your message to {to.display_name}, with your name and your email address ({props.from}) so they can reply.
+            </p>
+            {props.logOnly && <p class="notice warning">This copy of the site does not send email. Your message goes to the Worker log, and nobody receives it.</p>}
+            {Object.keys(errors).length > 0 && <p class="notice error-summary" role="alert">{errors.form ?? "Please fix the fields marked below."}</p>}
+            <form method="post" action={`/author/${to.slug}/contact/`} novalidate>
+              <div class={`field${errors.message ? " has-error" : ""}`}>
+                <label for="f-message">Message</label>
+                <textarea id="f-message" name="message" rows={8} maxlength={MAX_MESSAGE} required aria-invalid={errors.message ? "true" : undefined}>{props.message ?? ""}</textarea>
+                <p class="hint">Plain text, up to {MAX_MESSAGE} characters.</p>
+                {errors.message && <p class="error">{errors.message}</p>}
+              </div>
+              <div class="hp" aria-hidden="true">
+                <label for="f-website">Leave this empty</label>
+                <input type="text" id="f-website" name="website" tabindex={-1} autocomplete="off" />
+              </div>
+              {props.siteKey && <div class="cf-turnstile" data-sitekey={props.siteKey} data-appearance="interaction-only"></div>}
+              {errors.turnstile && <p class="error">{errors.turnstile}</p>}
+              <p><button class="button" type="submit">Send email</button></p>
+            </form>
+          </>
+        ) : (
+          <p class="notice warning">
+            {to.display_name} needs an address to reply to. <a href="/account/settings/emails/">Add or confirm an email address</a>, then come back to this page.
+          </p>
+        )}
+      </div>
+    </Layout>
+  );
+}
+
+const ownAddress = (db: D1Database, userId: number) =>
+  db.prepare("SELECT email FROM user_emails WHERE user_id = ? AND verified = 1 ORDER BY is_primary DESC, id LIMIT 1").bind(userId).first<string>("email");
+
+contact.get("/author/:slug/contact/", requireUser, async (c) => {
+  const user = c.get("user")!;
+  const to = await recipient(c.env.DB, c.req.param("slug"));
+  if (!to || to.id === user.id) return c.notFound();
+  return c.html(<UserContactPage user={user} to={to} from={await ownAddress(c.env.DB, user.id)} errors={{}} siteKey={c.env.TURNSTILE_SITE_KEY} logOnly={emailIsLogOnly(c.env)} />);
+});
+
+contact.post("/author/:slug/contact/", requireUser, async (c) => {
+  const user = c.get("user")!;
+  const db = c.env.DB;
+  const to = await recipient(db, c.req.param("slug"));
+  if (!to || to.id === user.id) return c.notFound();
+  const from = await ownAddress(db, user.id);
+  const body = await c.req.parseBody();
+  const message = typeof body.message === "string" ? body.message.replace(/\r\n/g, "\n").trim() : "";
+  const show = (errors: Record<string, string>, status: 422 | 429 | 503) =>
+    c.html(<UserContactPage user={user} to={to} from={from} message={message} errors={errors} siteKey={c.env.TURNSTILE_SITE_KEY} logOnly={emailIsLogOnly(c.env)} />, status);
+  const sentPage = `/author/${to.slug}/?notice=sent`;
+  if (typeof body.website === "string" && body.website !== "") return c.redirect(sentPage, 303);
+  if (!from) return show({}, 422);
+
+  const errors: Record<string, string> = {};
+  if (message.length < MIN_MESSAGE) errors.message = "Please write a message.";
+  else if (message.length > MAX_MESSAGE) errors.message = `Please keep the message under ${MAX_MESSAGE} characters.`;
+  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  if (!(await turnstileOk(c.env, ip, typeof body["cf-turnstile-response"] === "string" ? body["cf-turnstile-response"] : null))) {
+    errors.turnstile = "The anti-spam check failed. Please try again.";
+  }
+  if (Object.keys(errors).length) return show(errors, 422);
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM rate_events WHERE kind = 'user_contact' AND key = ? AND at > datetime('now', '-1 hour')")
+    .bind(String(user.id)).first<number>("n");
+  if ((recent ?? 0) >= MAX_PER_HOUR) return show({ form: "You have sent several messages in the last hour. Please try again later." }, 429);
+  await db.prepare("INSERT INTO rate_events (kind, key) VALUES ('user_contact', ?)").bind(String(user.id)).run();
+
+  const origin = new URL(c.req.url).origin;
+  const sender = user.display_name.replace(/[\r\n]+/g, " ");
+  const text = [
+    `${sender}${user.slug ? ` (${origin}/author/${user.slug}/)` : ""} sent you this message through the EELS Data Base. Reply to this email to answer them at ${from}.`,
+    "",
+    message,
+  ].join("\n");
+  const footer = `You received this email because your EELSdb profile lets signed-in people contact you. To stop it, untick the box under Settings, Profile: ${origin}/account/settings/profile/#contact. To report abuse: ${origin}/contact/`;
+  // Not stored: the site keeps no copy of messages between people.
+  const ok = await sendEmail(c.env, { to: to.address, subject: `[EELSdb] Message from ${sender}`, text, replyTo: from, footer }).catch((e) => {
+    console.error("user contact email failed", e instanceof Error ? e.message : e);
+    return false;
+  });
+  if (!ok) return show({ form: "The email could not be sent. Please try again later." }, 503);
+  return c.redirect(sentPage, 303);
 });
 
 export const deleteOldMessages = (env: Env) =>

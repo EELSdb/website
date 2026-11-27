@@ -131,7 +131,7 @@ describe("avatar", () => {
   });
 
   it("never looks up Gravatar for an address that is not confirmed", async () => {
-    await env.DB.prepare("INSERT INTO users (id, display_name, slug, use_gravatar, show_details) VALUES (9102, 'Una Confirmed', 'una-confirmed', 1, 1)").run();
+    await env.DB.prepare("INSERT INTO users (id, display_name, slug, use_gravatar, job_title) VALUES (9102, 'Una Confirmed', 'una-confirmed', 1, 'Microscopist')").run();
     await env.DB.prepare("INSERT INTO user_emails (user_id, email, verified, is_primary) VALUES (9102, 'someone-else@example.org', 0, 1)").run();
     const token = crypto.randomUUID();
     await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, 9102, ?)")

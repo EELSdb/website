@@ -58,7 +58,8 @@ These records explain the main design decisions in EELSdb. Each record gives the
 | [0020. One account per person](/docs/adr/0020-one-account-per-person/) | EELSdb links services to one account, finds accounts by a confirmed email address before it creates one, and merges duplicates. |
 | [0021. Admin account tools](/docs/adr/0021-admin-account-tools/) | Admins can fix locked-out and duplicate accounts, under strict safety rules. |
 | [0022. Email and contact form](/docs/adr/0022-email-and-contact/) | The Worker sends email through Cloudflare Email Service, and the contact form emails the admins. |
-| [0031. Profiles and privacy](/docs/adr/0031-public-profiles-and-privacy/) | EELSdb publishes only what each person chooses to share, and never publishes a full email address. |
+| [0031. Profiles and privacy](/docs/adr/0031-public-profiles-and-privacy/) | EELSdb publishes only what each person chooses to share, and never shows a full email address to the public. |
+| [0041. Contacting people](/docs/adr/0041-contacting-people/) | Signed-in people can email a contributor through a form on their author page, and see their address unless the person hides it. |
 
 ## Website
 

@@ -72,7 +72,7 @@ The repository does not contain the spectrum files. They live in `data/cache/` a
 6. Give the Corex spectra ([ADR 0024](/docs/adr/0024-scope-gas-phase-and-xas/)) an account their author can take over. Create it with only a display name, the username `adam-hitchcock` and his current address as `legacy_email`, and make it the owner of those spectra:
 
    ```sql
-   INSERT INTO users (display_name, slug, legacy_email, use_gravatar) VALUES ('Adam Hitchcock', 'adam-hitchcock', '<his address>', 1);
+   INSERT INTO users (display_name, slug, legacy_email, use_gravatar, show_email) VALUES ('Adam Hitchcock', 'adam-hitchcock', '<his address>', 1, 0);
    UPDATE spectra SET owner_id = (SELECT id FROM users WHERE slug = 'adam-hitchcock') WHERE author_slug = 'adam-hitchcock' AND owner_id IS NULL;
    ```
 
@@ -86,5 +86,5 @@ The repository does not contain the spectrum files. They live in `data/cache/` a
    ```
 
    Invite the other kept accounts later, when the site has its newsletter.
-8. Watch 404s and failed sign-ins for a few weeks. Announce the new site on HyperSpy channels.
+8. Watch 404s and failed sign-ins for a few weeks. Announce the new site on HyperSpy channels. Nothing from `dev.eelsdb.eu` carries over, so ask the people who tried the form there (Adam Hitchcock among them) to submit their spectra again on the live site.
 9. Decommission the old host and rotate its credentials. DNS and `info@eelsdb.eu` mail no longer go through it. The domain stays registered at 123-reg, because Cloudflare Registrar does not offer `.eu`; only its nameservers point at Cloudflare.
