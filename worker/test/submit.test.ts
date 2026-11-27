@@ -1,7 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkUpload, normaliseEdge, parseForm, slugify } from "../src/submit/form";
+import { checkUpload, normaliseEdge, parseForm, sharedValues, slugify } from "../src/submit/form";
+import type { SpectrumBundle } from "../src/api/format";
 import submitJs from "../public/submit.js?raw";
+import formTs from "../src/submit/form.ts?raw";
+import axis2000Py from "../../python/eelsdb/axis2000.py?raw";
 import { MAX_PER_HOUR, canonicalNames } from "../src/submit/index";
 import { sessionFor } from "./helpers/session";
 import { createSpectrum } from "../src/submit/store";
@@ -79,8 +82,35 @@ describe("form parsing", () => {
     expect(parseForm({ ...fields, edges: "C 4s" }).errors).toHaveProperty("edges");
   });
 
-  it("keeps the browser's shell map in step", () => {
-    expect(submitJs).toContain('const SHELLS = { "1s": "K", "2s": "L1", "2p": "L2,3", "2p1/2": "L2", "2p3/2": "L3", "3s": "M1", "3p": "M2,3", "3d": "M4,5" };');
+  it("keeps the three shell maps in step", () => {
+    const shells = (src: string) => JSON.parse(src.match(/^(?:const )?SHELLS(?:: [^=]+)? = (\{.*\})/m)![1]);
+    const want = shells(formTs);
+    expect(want["2p3/2"]).toBe("L3");
+    expect(shells(submitJs)).toEqual(want);
+    expect(shells(axis2000Py)).toEqual(want);
+  });
+
+  it("shares only the fields of the spectrum's technique, and no value read from its file", () => {
+    const bundle = (type: string) => ({
+      spectrum: { type, title: "t", phase: "solid", intensity_units: "counts" },
+      acquisition: {
+        microscope: "Titan", dispersion_ev: 0.05, monochromated: 1, beam_energy_kv: 200, beam_energy_source: "file",
+        convergence_mrad: 10, convergence_source: "companion", collection_mrad: 20, collection_source: "profile",
+      },
+      xas: { facility: "Soleil", beamline: "SEXTANTS" },
+      treatment: null, reference: { doi: "10.1/x" },
+      elements: [], edges: [], keywords: [], otherUrls: [], links: [],
+    }) as unknown as SpectrumBundle;
+    const eels = sharedValues(bundle("coreloss"));
+    expect(eels).toMatchObject({ microscope: "Titan", beam_energy_choice: "200", convergence: "10", collection: "20", collection_source: "profile", ref_doi: "10.1/x" });
+    expect(eels).not.toHaveProperty("beam_energy_source");
+    expect(eels).not.toHaveProperty("convergence_source");
+    expect(Object.keys(eels).filter((k) => k.startsWith("xas_"))).toEqual([]);
+
+    const xas = sharedValues(bundle("xrayabs"));
+    expect(xas).toMatchObject({ microscope: "Titan", xas_facility: "Soleil", xas_beamline: "SEXTANTS", ref_doi: "10.1/x" });
+    expect(Object.keys(xas).filter((k) => /^(beam_energy|convergence|collection|monochromated)/.test(k))).toEqual([]);
+    for (const v of [eels, xas]) expect(v).not.toHaveProperty("dispersion_ev");
   });
 
   it("does not require angles for X-ray absorption", () => {

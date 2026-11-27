@@ -12,7 +12,7 @@ export function loadReader() {
     await py.pyimport("micropip").install(RSCIIO);
     py.FS.mkdirTree("/home/pyodide/eelsdb");
     py.FS.writeFile("/home/pyodide/eelsdb/__init__.py", "");
-    for (const f of ["checks.py", "io.py", "_elements.py", "review.py"]) {
+    for (const f of ["checks.py", "io.py", "_elements.py", "review.py", "axis2000.py"]) {
       py.FS.writeFile(`/home/pyodide/eelsdb/${f}`, await (await fetch(`/py/eelsdb/${f}`)).text());
     }
     return py;

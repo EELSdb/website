@@ -4,7 +4,7 @@ import type { SpectrumBundle } from "../api/format";
 
 export const SOURCES = ["file", "companion", "profile", "user", "estimate", "unknown"] as const;
 export const BEAM_ENERGIES = [60, 80, 120, 200, 300];
-export const SPECTRUM_EXTENSIONS = ["dm3", "dm4", "msa", "emsa", "emd", "hspy", "txt", "csv", "xdi", "spec", "spc", "prj", "nxs", "h5", "hdf5", "dat", "xmu", "nor"];
+export const SPECTRUM_EXTENSIONS = ["dm3", "dm4", "msa", "emsa", "emd", "hspy", "txt", "csv", "xdi", "spec", "spc", "prj", "nxs", "h5", "hdf5", "dat", "xmu", "nor", "xas", "os"];
 export const INTENSITY_UNITS = ["counts", "oscillator_strength", "mu", "optical_density", "normalised"];
 export const UNIT_LABELS: Record<string, string> = {
   counts: "Counts",
@@ -88,7 +88,7 @@ export type ParsedForm = {
 const TYPES = ["coreloss", "lowloss", "zeroloss", "xrayabs"];
 const EDGE = /^([A-Z][a-z]?)[_ ]((?:K|L1|L2,3|L2|L3|M1|M2,3|M4,5|M|N2,3|N4,5|N6,7|O2,3|O4,5))$/;
 
-// Keep in step with SHELLS in public/submit.js.
+// Keep in step with SHELLS in public/submit.js and python/eelsdb/axis2000.py.
 const SHELLS: Record<string, string> = { "1s": "K", "2s": "L1", "2p": "L2,3", "2p1/2": "L2", "2p3/2": "L3", "3s": "M1", "3p": "M2,3", "3d": "M4,5" };
 /** "C 1s", "C1s" and "C_1s" (XAS shell names) become "C_K"; anything else is returned unchanged. */
 export const normaliseEdge = (raw: string): string => {

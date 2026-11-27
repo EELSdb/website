@@ -37,7 +37,7 @@ function measured(value: number | null, unit: string, source: string | null, unc
 
 const href = (key: string) => `/${key.split("/").map(encodeURIComponent).join("/")}`;
 // Downloads that are text, so the dialog can copy them to the clipboard.
-const TEXT_FILE = /\.(msa|emsa|txt|csv|json|xdi|dat|xmu|nor)$/i;
+const TEXT_FILE = /\.(msa|emsa|txt|csv|json|xdi|dat|xmu|nor|xas|os)$/i;
 // Formats spectrum.js can parse for the plot.
 export const PLOTTABLE = /\.(msa|emsa|txt|csv)$/i;
 const VERSIONED = new Set(["msa", "csv", "json", "xdi"]);
@@ -427,7 +427,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
                   <p><strong>Check your data against this reference.</strong> Overlay spectra from your computer or from EELSdb on the plot, each in its own colour.</p>
                 </div>
                 <label class="button secondary compare-pick">
-                  <input type="file" id="compare-file" multiple accept=".msa,.emsa,.txt,.csv,.dm3,.dm4,.emd,.hspy,.xdi,.spec,.spc,.prj,.nxs,.h5,.hdf5,.dat,.xmu,.nor,image/*" />
+                  <input type="file" id="compare-file" multiple accept=".msa,.emsa,.txt,.csv,.dm3,.dm4,.emd,.hspy,.xdi,.spec,.spc,.prj,.nxs,.h5,.hdf5,.dat,.xmu,.nor,.xas,.os,image/*" />
                   Compare with your spectra
                 </label>
                 <div class="picker compare-search">
@@ -562,7 +562,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
               ["Edges", b.edges.length ? <EdgeList b={b} /> : null],
               ["Source and purity", s.source_purity],
               ["Energy range", s.min_energy_ev !== null && s.max_energy_ev !== null ? `${Number(s.min_energy_ev.toFixed(2))} – ${Number(s.max_energy_ev.toFixed(2))} eV` : null],
-              ["Step", fmt(s.step_ev, "eV", 4)],
+              ["Step", s.step_uniform === 0 ? "variable" : fmt(s.step_ev, "eV", 4)],
               ["Phase", s.phase !== "solid" ? s.phase : null],
               ["Intensity", s.intensity_units !== "counts" ? s.intensity_units.replace("_", " ") : null],
               [

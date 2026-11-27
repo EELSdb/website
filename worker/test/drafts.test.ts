@@ -91,7 +91,8 @@ describe("drafts", () => {
     await env.DB.prepare("UPDATE users SET licence = 'CC0-1.0' WHERE id = 6500004").run();
     expect(await (await page("/account/drafts/", owner)).text()).toContain("Creative Commons Zero v1.0 Universal (CC0)");
     const sent = await post("/account/drafts/", owner, { action: "submit", agreement: "1", id: [String(ids[0]), String(ids[1])] });
-    expect(sent.headers.get("location")).toBe("/account/submissions/?submitted=2");
+    expect(sent.headers.get("location")).toBe("/account/submissions/?submitted=drafts");
+    expect(await (await page("/account/submissions/?submitted=drafts", owner)).text()).toContain('<a href="/submit-data/">Submit another spectrum</a>');
     const statuses = await env.DB.prepare(`SELECT status, licence FROM spectra WHERE id IN (${ids.join(",")}) ORDER BY id`).all<any>();
     expect(statuses.results.map((r) => `${r.status} ${r.licence}`)).toEqual(["pending CC0-1.0", "pending CC0-1.0", "draft ODbL-1.0"]);
 

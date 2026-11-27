@@ -24,7 +24,7 @@ def test_xdi_angle_abscissa(tmp_path):
     path = tmp_path / "a.xdi"
     path.write_text("# XDI/1.0\n# Column.1: angle degrees\n# Column.2: mutrans\n# Mono.d_spacing: 3.13553\n#----\n10.0 1.0\n10.1 1.1\n")
     sp = read_any(path)
-    np.testing.assert_allclose(sp.energy[0], 12398.419843320026 / (2 * 3.13553 * np.sin(np.radians(10.0))))
+    np.testing.assert_allclose(sp.energy[-1], 12398.419843320026 / (2 * 3.13553 * np.sin(np.radians(10.0))))
 
 
 def test_spec_first_scan_with_energy(tmp_path):

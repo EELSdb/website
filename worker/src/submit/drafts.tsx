@@ -178,7 +178,7 @@ drafts.post("/account/drafts/", requireUser, async (c) => {
     .bind(user.id, ...ids).all<{ id: number; slug: string }>();
   if (!results.length) return draftsPage(c, ["warning", "None of the chosen drafts is still a draft."]);
   await db.batch(results.flatMap((s) => submitDraftStatements(db, s.id, user, null)));
-  return c.redirect(`/account/submissions/?submitted=${results.length}`);
+  return c.redirect(`/account/submissions/?submitted=drafts`);
 });
 
 /** A checked draft joins the review queue as a new submission, under the licence its owner just agreed to. */

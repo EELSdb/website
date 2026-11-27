@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { sent } from "../src/email";
 import { sessionFor } from "./helpers/session";
 
@@ -168,6 +168,84 @@ describe("review", () => {
     await form(`/admin/submissions/${subId}/`, mod, { decision: "reject", notes: "Not a spectrum." });
     expect(await env.DB.prepare("SELECT status FROM spectra WHERE id = ?").bind(spectrumId).first("status")).toBe("rejected");
     expect((await page(`/spectra/${slug}/`, owner)).status).toBe(404);
+  });
+});
+
+describe("uneven energy steps", () => {
+  afterAll(async () => {
+    const owned = "SELECT id FROM spectra WHERE owner_id = 9910062";
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM history WHERE user_id IN (9910062, 9910063) OR spectrum_id IN (${owned})`),
+      env.DB.prepare("DELETE FROM submissions WHERE submitted_by = 9910062"),
+      env.DB.prepare("DELETE FROM spectra WHERE owner_id = 9910062"),
+      env.DB.prepare("DELETE FROM users WHERE id IN (9910062, 9910063)"),
+    ]);
+  });
+
+  it("shows uneven energy steps as variable", async () => {
+    const submitter = await sessionFor({ id: 9910062, display_name: "Step Submitter" }, { email: true });
+    const mod = await sessionFor({ id: 9910063, display_name: "Step Mod", role: "moderator" }, { email: true });
+    const { id, slug, subId } = await submit(submitter, submission("Uneven carbon"));
+    await env.DB.prepare("UPDATE spectra SET step_ev = 0.1 WHERE id = ?").bind(id).run();
+    const values = { min_energy_ev: 280, max_energy_ev: 290, step_ev: null, step_uniform: false };
+    await post(`/admin/submissions/${subId}/processed/`, mod, processed({ tools: [{ tool: "rosettasciio", version: "0.15.0" }], values }));
+    await form(`/admin/submissions/${subId}/`, mod, { decision: "approve" });
+    expect(await env.DB.prepare("SELECT step_ev FROM spectra WHERE id = ?").bind(id).first("step_ev")).toBeNull();
+    expect(await (await page(`/spectra/${slug}/`)).text()).toMatch(/<dt>Step<\/dt>\s*<dd>variable<\/dd>/);
+    expect(await (await page(`/spectra/${slug}.md`)).text()).toContain("280 to 290 eV, step variable");
+  });
+});
+
+describe("duplicate files", () => {
+  afterAll(async () => {
+    const owned = "SELECT id FROM spectra WHERE owner_id = 9910064";
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM history WHERE user_id IN (9910064, 9910065) OR spectrum_id IN (${owned})`),
+      env.DB.prepare("DELETE FROM submissions WHERE submitted_by = 9910064"),
+      env.DB.prepare("DELETE FROM spectra WHERE owner_id = 9910064"),
+      env.DB.prepare("DELETE FROM users WHERE id IN (9910064, 9910065)"),
+    ]);
+  });
+
+  it("warns moderators when a submission's file is the same as another spectrum's", async () => {
+    const submitter = await sessionFor({ id: 9910064, display_name: "Dup Submitter" }, { email: true });
+    const mod = await sessionFor({ id: 9910065, display_name: "Dup Mod", role: "moderator" }, { email: true });
+    const dup = "#FORMAT : EMSA/MAS Spectral Data File\n#SPECTRUM : dup\n530.0, 4\n530.1, 5\n530.2, 6\n";
+    const withFile = (title: string, content: string) => {
+      const fd = submission(title);
+      fd.set("file", new File([content], "dup.msa"));
+      return fd;
+    };
+    const warning = async (subId: number, cookie = mod) => (await (await page(`/admin/submissions/${subId}/`, cookie)).text()).match(/<div class="notice warning"[^>]*>(.*?)<\/div>/s)?.[1] ?? null;
+
+    const a = await submit(submitter, withFile("Dup first", dup));
+    const b = await submit(submitter, withFile("Dup second", dup));
+    const other = await submit(submitter, withFile("Dup other", dup.replace("6\n", "7\n")));
+    expect(await env.DB.prepare("SELECT sha256 FROM files WHERE spectrum_id = ? AND role = 'original'").bind(a.id).first("sha256")).toMatch(/^[0-9a-f]{64}$/);
+
+    expect(await warning(b.subId)).toContain(`<a href="/spectra/${a.slug}/">Dup first</a>`);
+    expect(await warning(a.subId)).toContain(`<a href="/spectra/${b.slug}/">Dup second</a>`);
+    expect(await warning(a.subId)).not.toContain("Dup first");
+    expect(await warning(other.subId)).toBeNull();
+    expect((await page(`/admin/submissions/${b.subId}/`, submitter)).status).toBe(403);
+    expect(await (await page(`/spectra/${b.slug}/`, submitter)).text()).not.toContain("byte-for-byte");
+
+    // Rejected spectra do not count, and the warning does not block approval.
+    await form(`/admin/submissions/${a.subId}/`, mod, { decision: "reject", notes: "Duplicate." });
+    expect(await warning(b.subId)).toBeNull();
+    expect((await form(`/admin/submissions/${b.subId}/`, mod, { decision: "approve" })).status).toBe(302);
+
+    // A new file in an edit of a published spectrum is compared too.
+    await form(`/admin/submissions/${other.subId}/`, mod, { decision: "approve" });
+    const edit = new FormData();
+    for (const [k, v] of Object.entries({ title: "Dup other", type: "coreloss", formula: "C", beam_energy_choice: "300", convergence: "20", collection: "40", edges: "C_K" })) edit.append(k, v);
+    edit.append("file", new File([dup], "dup-edit.msa"));
+    await exports.default.fetch(`${SITE}/spectra/${other.slug}/edit/`, { method: "POST", redirect: "manual", headers: { Cookie: submitter, Origin: SITE }, body: edit });
+    const editId = await env.DB.prepare("SELECT id FROM submissions WHERE spectrum_id = ? AND kind = 'edit'").bind(other.id).first<number>("id");
+    expect(await warning(editId!)).toContain(`<a href="/spectra/${b.slug}/">Dup second</a>`);
+    await form(`/admin/submissions/${editId}/`, mod, { decision: "approve" });
+    const shas = await env.DB.prepare("SELECT spectrum_id, sha256 FROM files WHERE spectrum_id IN (?, ?) AND role = 'original' ORDER BY spectrum_id").bind(b.id, other.id).all<any>();
+    expect(shas.results[1].sha256).toBe(shas.results[0].sha256);
   });
 });
 

@@ -28,7 +28,6 @@ The submit form shows the findings but does not stop you from submitting. The mo
 - `empty`: The file has no data points. Export the spectrum again.
 - `length_mismatch`: The file has a different number of energies and intensities. Export the spectrum again.
 - `energy_not_finite`: The energy axis has NaN or infinite values. Fix or remove those rows.
-- `energy_not_increasing`: The energy axis goes backwards or repeats. Sort the rows by energy and remove repeated rows.
 - `intensity_not_finite`: Some intensities are NaN or infinite. Fix or remove those rows.
 - `intensity_constant`: Every intensity has the same value. Check that you exported the right signal.
 
@@ -40,10 +39,13 @@ The submit form shows the findings but does not stop you from submitting. The mo
 - `zero_loss_offset`: In a low-loss spectrum, the zero-loss peak is more than 1 eV from 0 eV. Calibrate the energy axis, or say in the comments that it is not calibrated.
 - `element_not_in_formula`: An element in **Elements** is not in the formula. Correct the formula or the elements.
 - `edge_out_of_range`: A listed edge is outside the energy range of the spectrum. Correct the edges.
+- `header_email`: The file header contains an email address. The original file is public, so remove the address from the file unless you want it shown.
 
 ### Information
 
 - `non_uniform`: The energy steps are not all equal. This is expected if your data has a non-uniform axis.
+- `axis_tidied`: The energy axis was sorted, or repeated energies were dropped (the first point kept). Check the plot.
+- `extra_columns`: The file has more than one intensity column. EELSdb read the first one. To share another column, save it in its own file and upload that file.
 - `negative_counts`: Some intensities are negative. This is expected after background subtraction.
 - `no_zero_loss`: The low-loss spectrum does not include 0 eV, so EELSdb cannot check the zero-loss peak.
 - `formula_element_not_listed`: An element in the formula is not in **Elements**. Add it, unless the spectrum does not show it.

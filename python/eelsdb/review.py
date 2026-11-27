@@ -150,15 +150,17 @@ def process(detail, original, workdir, edge_table):
     else:
         findings = checks.run_all(sp.energy, sp.intensity, spectrum_type=s["type"], formula=s.get("formula"),
                                   elements=elements, edges=detail.get("edges") or [], edge_table=edge_table,
-                                  header_axis=sp.header_axis, navigation_shape=sp.navigation_shape)
+                                  header_axis=sp.header_axis, navigation_shape=sp.navigation_shape, header=sp.header)
         slug = s["slug"]
         outputs["msa"] = write_msa(workdir / f"{slug}.msa", sp.energy, sp.intensity, s["title"], acq)
         outputs["hspy"] = write_hspy(workdir / f"{slug}.hspy", sp.energy, sp.intensity, s["title"], acq, detail.get("reference"),
                                       eels=s["type"] != "xrayabs")
         if sp.original_metadata:
             outputs["metadata"] = write_metadata(workdir / f"{slug}.metadata.json", sp)
+        uniform = checks.is_uniform(sp.energy)
         values = {"min_energy_ev": float(np.min(sp.energy)), "max_energy_ev": float(np.max(sp.energy)),
-                  "step_ev": float((sp.energy[-1] - sp.energy[0]) / (sp.energy.size - 1)) if sp.energy.size > 1 else None}
+                  "step_ev": float((sp.energy[-1] - sp.energy[0]) / (sp.energy.size - 1)) if uniform and sp.energy.size > 1 else None,
+                  "step_uniform": uniform}
         step = max(1, sp.energy.size // PLOT_POINTS)
         plot = [sp.energy[::step].tolist(), np.nan_to_num(sp.intensity[::step]).tolist()]
     return {

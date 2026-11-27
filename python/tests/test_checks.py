@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from eelsdb import checks
-from eelsdb.io import read_spectrum
+from eelsdb.io import read_any, read_spectrum
 from analyse_files import OUTPUT as ANALYSIS
 from download_files import CACHE
 
@@ -185,3 +185,25 @@ def test_edges_near():
 def test_detect_edges_real_core_loss(spectrum_id, expected):
     sp = read_spectrum(cached(spectrum_id))
     assert set(top(checks.detect_edges(sp.energy, sp.intensity, BINDING, spectrum_type="coreloss"))) == expected
+
+
+def test_read_any_sorts_and_drops_repeats(tmp_path):
+    p = tmp_path / "r.txt"
+    p.write_text("282 3\n281 2\n281 9\n280 1\n283 4\n283 8\n")
+    sp = read_any(p)
+    assert list(sp.energy) == [280, 281, 282, 283] and list(sp.intensity) == [1, 2, 3, 4]
+    assert sp.header["axis_tidied"] == {"sorted": True, "dropped": 2}
+    codes = [f.code for f in checks.run_all(sp.energy, sp.intensity, header=sp.header)]
+    assert "energy_not_increasing" not in codes and "axis_tidied" in codes
+
+
+def test_descending_axis_is_reversed_with_its_intensities(tmp_path):
+    p = tmp_path / "d.txt"
+    p.write_text("283 4\n282 3\n281 2\n280 1\n")
+    sp = read_any(p)
+    assert list(sp.intensity) == [1, 2, 3, 4]
+
+
+def test_is_uniform():
+    assert checks.is_uniform(E) and checks.is_uniform([1.0])
+    assert not checks.is_uniform([0, 1, 2, 4])

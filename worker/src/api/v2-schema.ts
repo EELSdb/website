@@ -289,7 +289,7 @@ const measuredField = (what: string, unit: string, example: string) =>
 // Every field is optional here: the handler checks the token first, then the fields, and names each problem.
 export const DraftForm = z
   .looseObject({
-    file: z.custom<File>((v) => v instanceof File).optional().openapi({ type: "string", format: "binary", description: "Required. The spectrum file: .msa, .dm3, .dm4, .emd, .hspy, .txt or .csv; for X-ray absorption also .xdi, .spec, .prj (Athena), .nxs or .h5 (NeXus), .dat, .xmu or .nor." }),
+    file: z.custom<File>((v) => v instanceof File).optional().openapi({ type: "string", format: "binary", description: "Required. The spectrum file: .msa, .dm3, .dm4, .emd, .hspy, .os (Corex), .txt or .csv; for X-ray absorption also .xdi, .spec, .prj (Athena), .nxs or .h5 (NeXus), .xas (aXis2000), .dat, .xmu or .nor." }),
     title: field("The specimen name. Default: the file name.", "Hematite"),
     type: z.enum(TYPES).optional().openapi({ description: "Required. Spectrum type." }),
     formula: field("Required. Chemical formula.", "Fe2O3"),

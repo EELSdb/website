@@ -42,7 +42,7 @@ A field with no value is `null`.
 - `completeness`: `full` when the beam energy and both angles are known, `partial` when not, `null` for X-ray absorption spectra.
 - `published_at`, `updated_at`: Dates and times.
 - `author`: The contributor's `name` and the address of their author page.
-- `energy`: `min_ev`, `max_ev` and `step_ev` of the energy axis.
+- `energy`: `min_ev`, `max_ev` and `step_ev` of the energy axis. `step_ev` is `null` when it is not known or the steps are not all equal.
 
 ## Acquisition (EELS)
 
@@ -76,7 +76,7 @@ A field with no value is `null`.
 ## Reference and links
 
 - `reference`: The paper: `doi`, `doi_url`, `url`, `authors`, `title`, `journal`, `volume`, `issue`, `pages`, `year`, and `freetext` for a reference with no structured fields.
-- `associated`: Related EELSdb spectra, for example the low-loss spectrum of the same specimen, each with its `id`, reference number (`accession`), `title`, `type` and `api_url`.
+- `associated`: Related EELSdb spectra, for example the low-loss spectrum of the same specimen, each with its `id`, reference number (`accession`), `title`, `type`, `api_url` and `comment` (how the contributor says it relates, or null).
 - `links`: Other web pages, each with a `url` and a `title`.
 
 ## Files and processing

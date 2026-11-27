@@ -128,7 +128,7 @@ function Measured(props: { name: string; label: string; unit: string; v: Values;
 }
 
 const STEPS: [id: string, title: string, hint: string][] = [
-  ["technique", "EELS or X-ray absorption", "What you measured"],
+  ["technique", "EELS or X-ray absorption", "Technique, or copy settings"],
   ["files", "Files", "Upload and check"],
   ["specimen", "Specimen", "What you measured"],
   ["xas", "X-ray absorption", "Beamline and detection"],
@@ -353,7 +353,7 @@ export function SubmitPage(props: {
                 label={props.edit ? "Replace the spectrum file (optional)" : "Spectrum file"}
                 errors={errors}
                 required={!props.edit}
-                hint="DM3/DM4, MSA, Velox EMD, HyperSpy HSPY, or two columns of numbers (.txt, .csv). For X-ray absorption: XDI, SPEC, Athena project (.prj), NeXus or HDF5 (.nxs, .h5), or beamline column files (.dat, .xmu, .nor)."
+                hint="DM3/DM4, MSA, Velox EMD, HyperSpy HSPY, Corex (.os), or two columns of numbers (.txt, .csv). For X-ray absorption: XDI, SPEC, Athena project (.prj), NeXus or HDF5 (.nxs, .h5), aXis2000 (.xas), or beamline column files (.dat, .xmu, .nor)."
               >
                 <input id="f-file" name="file" type="file" required={!props.edit} accept={accept} />
               </Field>

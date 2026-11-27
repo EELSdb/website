@@ -8,7 +8,7 @@ import { RSCIIO, loadReader } from "./pyreader.js";
 
 const TIMEOUT_MS = 90_000;
 const MAX_BYTES = 50 * 1024 * 1024;
-const SPECTRUM_EXT = ["dm3", "dm4", "msa", "emsa", "emd", "hspy", "txt", "csv", "xdi", "spec", "spc", "prj", "nxs", "h5", "hdf5", "dat", "xmu", "nor"];
+const SPECTRUM_EXT = ["dm3", "dm4", "msa", "emsa", "emd", "hspy", "txt", "csv", "xdi", "spec", "spc", "prj", "nxs", "h5", "hdf5", "dat", "xmu", "nor", "xas", "os"];
 const COMPANION_EXT = ["emd", "ser", "emi", "dm3", "dm4"];
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -789,19 +789,20 @@ def run(path, kind, formula, elements, edges, thickness, table_json):
     xas = sp.header.get("xas") or {}
     title = str(sp.header.get("TITLE") or xas.get("sample") or "").strip()
     out = {"meta": {k: clean(sp.header.get(k)) for k in keys}, "xas": xas, "title": title,
-           "phase": sp.header.get("phase"), "reference": sp.header.get("reference")}
+           "phase": sp.header.get("phase"), "reference": sp.header.get("reference"),
+           **{k: sp.header.get(k) for k in ("formula", "edges", "source_purity", "description", "acquisition_mode", "ref", "intensity_units")}}
     if sp.energy is None:
         return json.dumps(out)
     energy, intensity = sp.energy, sp.intensity
     DATA[path] = (energy, intensity)
     findings = checks.run_all(energy, intensity, spectrum_type=kind or None, formula=formula or None,
                               elements=elements, edges=edges, edge_table=json.loads(table_json), thickness=thickness,
-                              header_axis=sp.header_axis, navigation_shape=sp.navigation_shape)
+                              header_axis=sp.header_axis, navigation_shape=sp.navigation_shape, header=sp.header)
     step = max(1, energy.size // 2000)
     out.update({
         "points": int(energy.size),
         "energy_min": float(energy.min()), "energy_max": float(energy.max()),
-        "dispersion": float((energy[-1] - energy[0]) / (energy.size - 1)) if energy.size > 1 else None,
+        "dispersion": float((energy[-1] - energy[0]) / (energy.size - 1)) if energy.size > 1 and checks.is_uniform(energy) else None,
         "findings": [f.as_dict() for f in findings],
         "x": energy[::step].tolist(), "y": np.nan_to_num(intensity[::step]).tolist(),
     })
@@ -905,12 +906,16 @@ function applyResult(f) {
     markFilled("phase");
   }
   fillIfEmpty("ref_freetext", r.reference);
+  for (const k of ["source_purity", "description", "acquisition_mode"]) fillIfEmpty(k, r[k]);
+  for (const [k, v] of Object.entries(r.ref ?? {})) fillIfEmpty(`ref_${k}`, v);
   const x = r.xas ?? {};
   for (const k of ["facility", "beamline", "source_type", "monochromator"]) fillIfEmpty(`xas_${k}`, x[k]);
-  if (fillIfEmpty("formula", x.formula)) elementsFromFormula();
-  if (x.element && x.edge && fillIfEmpty("edges", `${x.element}_${x.edge}`)) writeEdges(fieldEntries());
-  if (x.intensity_column?.startsWith("mu") && field("intensity_units").value === "counts") {
-    field("intensity_units").value = "mu";
+  if (fillIfEmpty("formula", r.formula ?? x.formula)) elementsFromFormula();
+  const edges = r.edges ?? (x.element && x.edge ? [`${x.element}_${x.edge}`] : []);
+  if (edges.length && fillIfEmpty("edges", edges.join("; "))) writeEdges(fieldEntries());
+  const units = r.intensity_units ?? (x.intensity_column?.startsWith("mu") ? "mu" : null);
+  if (units && field("intensity_units").value === "counts") {
+    field("intensity_units").value = units;
     markFilled("intensity_units");
   }
   fillIfEmpty("integration_time_s", r.meta.exposure_s);
@@ -976,7 +981,7 @@ const menu = $("#edge-menu");
 const edgeStatus = $("#edge-status");
 // Keep in step with EDGE in src/submit/form.ts.
 const EDGE = /^([A-Z][a-z]?)[_ ]((?:K|L1|L2,3|L2|L3|M1|M2,3|M4,5|M|N2,3|N4,5|N6,7|O2,3|O4,5))$/;
-// Keep in step with SHELLS and normaliseEdge in src/submit/form.ts.
+// Keep in step with SHELLS and normaliseEdge in src/submit/form.ts, and SHELLS in python/eelsdb/axis2000.py.
 const SHELLS = { "1s": "K", "2s": "L1", "2p": "L2,3", "2p1/2": "L2", "2p3/2": "L3", "3s": "M1", "3p": "M2,3", "3d": "M4,5" };
 /** "C 1s", "C1s" and "C_1s" (XAS shell names) become "C_K"; anything else is returned unchanged. */
 const normaliseEdge = (raw) => {
@@ -1517,12 +1522,13 @@ if (editing && form.dataset.currentFile) {
       const found = q.length >= 2 ? await (await fetch(`/search/spectra.json?${new URLSearchParams({ q })}`)).json() : [];
       if (mine !== seq) return;
       const ownSlugs = new Set(earlier.map((s) => s.slug));
-      matches = [...own, ...found.filter((s) => !ownSlugs.has(s.slug) && s.status === "published")];
+      // The search returns pending spectra only when they are the user's own.
+      matches = [...own, ...found.filter((s) => !ownSlugs.has(s.slug))];
       if (!matches.length && !q) return close();
       list.replaceChildren(
         ...(matches.length
           ? matches.map((s, i) => {
-              const meta = [s.formula, ownSlugs.has(s.slug) ? STATUS[s.status] : s.author].filter(Boolean).join(" · ");
+              const meta = [s.formula, ownSlugs.has(s.slug) || s.status === "pending" ? STATUS[s.status] : s.author].filter(Boolean).join(" · ");
               const li = el("li", { id: `copy-opt-${i}` }, el("span", { textContent: s.name ?? s.title }), el("span", { className: "n", textContent: meta }));
               li.setAttribute("role", "option");
               li.addEventListener("mousedown", (e) => e.preventDefault());

@@ -7,7 +7,7 @@ import { submitDraftStatements } from "./drafts";
 import { SubmitPage, approvedInstruments, finishForm, formValues, rejectForm, wantsJson, submitBlock } from "./index";
 import { mediaType } from "../files";
 import { Layout } from "../pages/layout";
-import { coreStatements, instrumentOk, ownerBundle, textColumnsStatement, textStatements } from "./store";
+import { coreStatements, instrumentOk, ownerBundle, sha256Hex, textColumnsStatement, textStatements } from "./store";
 import { HistoryTimeline, spectrumHistory } from "../pages/history";
 
 export const edit = new Hono<AppEnv>();
@@ -113,9 +113,12 @@ edit.post("/spectra/:slug/edit/", requireUser, async (c) => {
   }
 
   let fileKey: string | null = null;
+  let sha256 = "";
   if (file) {
     fileKey = `submissions/${s.id}/edit-${Date.now()}/${file.name.replace(/[^\w.\-]+/g, "_")}`;
-    await c.env.FILES.put(fileKey, await file.arrayBuffer(), { httpMetadata: { contentType: mediaType(file.name) } });
+    const bytes = await file.arrayBuffer();
+    sha256 = await sha256Hex(bytes);
+    await c.env.FILES.put(fileKey, bytes, { httpMetadata: { contentType: mediaType(file.name) }, sha256 });
   }
 
   const statements: D1PreparedStatement[] = [];
@@ -132,7 +135,7 @@ edit.post("/spectra/:slug/edit/", requireUser, async (c) => {
     // The data and measurement wait for a moderator; text changes above are already published.
     statements.push(
       db.prepare("INSERT INTO submissions (spectrum_id, submitted_by, status, kind, change_json) VALUES (?, ?, 'pending', 'edit', ?)")
-        .bind(s.id, user.id, JSON.stringify({ form, file: fileKey && { key: fileKey, name: file!.name, bytes: file!.size } })),
+        .bind(s.id, user.id, JSON.stringify({ form, file: fileKey && { key: fileKey, name: file!.name, bytes: file!.size, sha256 } })),
       db.prepare("INSERT INTO history (spectrum_id, user_id, change_json) VALUES (?, ?, ?)")
         .bind(s.id, user.id, JSON.stringify({ action: "edit submitted for review" })),
     );
@@ -142,7 +145,7 @@ edit.post("/spectra/:slug/edit/", requireUser, async (c) => {
 
   if (status === "draft") {
     statements.push(...coreStatements(db, s.id, form), ...submitDraftStatements(db, s.id, user, cleanBrowserChecks(body.browser_checks)));
-    if (fileKey) statements.push(...replaceOriginal(db, s.id, fileKey, file!));
+    if (fileKey) statements.push(...replaceOriginal(db, s.id, fileKey, file!, sha256));
     await db.batch(statements);
     return finishForm(c, `/account/submissions/?submitted=${s.id}`);
   }
@@ -155,7 +158,7 @@ edit.post("/spectra/:slug/edit/", requireUser, async (c) => {
       db.prepare("INSERT INTO history (spectrum_id, user_id, change_json) VALUES (?, ?, ?)")
         .bind(s.id, user.id, JSON.stringify({ action: "edited", changes: { core: [JSON.parse(core(before)), JSON.parse(core(form))] } })),
     );
-    if (fileKey) statements.push(...replaceOriginal(db, s.id, fileKey, file!));
+    if (fileKey) statements.push(...replaceOriginal(db, s.id, fileKey, file!, sha256));
   } else if (status === "pending" && statements.length) {
     statements.push(db.prepare("UPDATE submissions SET status = 'pending' WHERE spectrum_id = ? AND kind = 'new' AND status = 'changes_requested'").bind(s.id));
   }
@@ -163,10 +166,10 @@ edit.post("/spectra/:slug/edit/", requireUser, async (c) => {
   return finishForm(c, status === "published" ? back : "/account/submissions/");
 });
 
-const replaceOriginal = (db: D1Database, id: number, key: string, file: File) => [
+const replaceOriginal = (db: D1Database, id: number, key: string, file: File, sha256: string) => [
   db.prepare("DELETE FROM files WHERE spectrum_id = ? AND role = 'original'").bind(id),
-  db.prepare("INSERT INTO files (spectrum_id, role, r2_key, filename, media_type, bytes) VALUES (?, 'original', ?, ?, ?, ?)")
-    .bind(id, key, file.name, mediaType(file.name), file.size),
+  db.prepare("INSERT INTO files (spectrum_id, role, r2_key, filename, media_type, bytes, sha256) VALUES (?, 'original', ?, ?, ?, ?, ?)")
+    .bind(id, key, file.name, mediaType(file.name), file.size, sha256),
 ];
 
 edit.get("/spectra/:slug/history/", async (c) => {

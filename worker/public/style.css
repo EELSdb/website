@@ -1425,6 +1425,7 @@ html:not(.js) .picture-file label { display: none; }
 .segmented input:checked + span { background: var(--ink); color: var(--bg); }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; position: relative; }
 .copy-result { margin: 1rem 0 0; padding: 0.6rem 0.9rem; font-size: 0.875rem; }
+.versions-blocked { margin: 0.5rem 0 0; padding: 0.6rem 0.9rem; font-size: 0.875rem; }
 .save-plot .export-heading { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .save-plot .export-image { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
 .save-plot .export-image + p { margin-bottom: 0.75rem; }

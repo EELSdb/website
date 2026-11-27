@@ -296,7 +296,7 @@ describe("the requirement", () => {
 
     await linkOrcid(u.id);
     const ok = await postForm("/account/drafts/", u.cookie, { action: "submit", id: String(id), agreement: "1" });
-    expect(ok.headers.get("location")).toBe("/account/submissions/?submitted=1");
+    expect(ok.headers.get("location")).toBe("/account/submissions/?submitted=drafts");
     expect(await env.DB.prepare("SELECT status FROM spectra WHERE id = ?").bind(id).first("status")).toBe("pending");
   });
 

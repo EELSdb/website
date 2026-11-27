@@ -147,10 +147,13 @@ export async function createSpectrum(
   return { id, slug };
 }
 
+export const sha256Hex = async (bytes: ArrayBuffer) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
 /** Puts an uploaded file in R2 under the submission and returns the statement that records it. */
 export async function storeFile(env: { DB: D1Database; FILES: R2Bucket }, id: number, role: string, f: File, variant?: string, note?: string) {
   const bytes = await f.arrayBuffer();
-  const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const sha256 = await sha256Hex(bytes);
   const key = `submissions/${id}/${variant ? `variant-${variant}` : role}/${f.name.replace(/[^\w.\-]+/g, "_")}`;
   await env.FILES.put(key, bytes, { httpMetadata: { contentType: mediaType(f.name) }, sha256 });
   return env.DB.prepare("INSERT INTO files (spectrum_id, role, r2_key, filename, media_type, bytes, sha256, variant, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")

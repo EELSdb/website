@@ -46,6 +46,7 @@ function updateDownload() {
         ? `The HyperSpy file holds only the main spectrum. Tick only "${main}" to download it.`
         : "";
     hint.hidden = !hint.textContent;
+    hint.className = asUploaded ? "hint" : "notice error-summary versions-blocked";
   }
   const label = downloadLink.querySelector(".dl-name");
   if (chosen.length) {

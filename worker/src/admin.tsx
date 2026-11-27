@@ -6,7 +6,7 @@ import { EXPORT_KEY, fileHeaders } from "./files";
 import { isModerator } from "./instruments";
 import { variantLabel } from "./submit/form";
 import { DEFAULT_LICENCE, licenceOf } from "./api/metadata";
-import { DECISIONS, PROCESSED_ROLES, QUEUE_SQL, decide, reviewInput, storeProcessed, submissionDetail, type Decision, type ProcessingRecord } from "./moderation";
+import { DECISIONS, PROCESSED_ROLES, QUEUE_SQL, decide, duplicateSpectra, reviewInput, storeProcessed, submissionDetail, type Decision, type ProcessingRecord } from "./moderation";
 import { AccountLayout, Layout, TypeBadge } from "./pages/layout";
 import { MessagesPage, deleteMessage } from "./contact";
 import { adminUsers } from "./admin-users";
@@ -462,6 +462,7 @@ admin.get("/admin/submissions/:id/", async (c) => {
   const n = (x: unknown) => (typeof x === "number" ? x.toFixed(2) : "?");
   const open = ["pending", "changes_requested"].includes(d.status);
   const input = open ? await reviewInput(c.env.DB, d) : null;
+  const duplicates = open ? await duplicateSpectra(c.env.DB, d) : [];
   return c.html(
     <AccountLayout title={`Review: ${d.title}`} current="/admin/" user={c.get("user")!} head={input?.file && <link rel="stylesheet" href="/vendor/uPlot.min.css" />}>
       <p class="small back-link"><a href="/admin/">← Moderation</a></p>
@@ -471,6 +472,12 @@ admin.get("/admin/submissions/:id/", async (c) => {
         {d.status.replace("_", " ")}
         {d.licence !== DEFAULT_LICENCE && <> · licence: <a href={licenceOf(d.licence).url}>{licenceOf(d.licence).short}</a></>} · <a href={`/spectra/${encodeURIComponent(d.slug)}/`}>{d.kind === "edit" ? "Published page" : "Preview the page"}</a>
       </p>
+      {duplicates.length > 0 && (
+        <div class="notice warning" role="status">
+          The spectrum file is byte-for-byte the same as the file of{" "}
+          {duplicates.map((s, i) => <>{i > 0 && ", "}<a href={`/spectra/${encodeURIComponent(s.slug)}/`}>{s.title}</a></>)}.
+        </div>
+      )}
       <div class="spectrum-cols">
         <section>
           <h2>Files</h2>

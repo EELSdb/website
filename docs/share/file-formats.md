@@ -10,6 +10,7 @@ EELSdb accepts files of up to 50 MB in these formats, and reads these values fro
 - Velox EMD (`.emd`): The spectrum and the acquisition values in the file.
 - HyperSpy (`.hspy`): The spectrum and the acquisition values in the signal's metadata.
 - Two-column text (`.txt`, `.csv`): Energy in the first column, intensity in the second.
+- Corex gas-phase EELS (`.os`): The raw spectrum in the second column, and the name, formula, edges and reference in the header.
 
 For X-ray absorption spectra, EELSdb also reads:
 
@@ -18,8 +19,11 @@ For X-ray absorption spectra, EELSdb also reads:
 - Athena project files (`.prj`): The first spectrum in the project. If the project holds more than one, upload each as its own submission (export it from Athena as XDI).
 - NeXus and other HDF5 files (`.nxs`, `.h5`, `.hdf5`): An NXxas entry, or else a data group whose axis is an energy.
 - Beamline column files (`.dat`, `.xmu`, `.nor`): Text with a line of column labels before the numbers.
+- aXis2000 (`.xas`): The absorption in the second column, and the name, formula, edges, comments and reference in the header. If the file holds more spectra in further columns, EELSdb reads only the first.
 
 In all of these, EELSdb takes the absorption from a column named `mutrans`, `mufluor`, `mu`, `xmu` or `norm…`. If there is none, it calculates ln(I0/It) from the `i0` and `itrans` (or `it`) columns, or If/I0 from the `i0` and `ifluor` columns, as Larch does. Check the plot on the submit form: if it shows the wrong column, export the spectrum from your software as two columns or as XDI with a `mutrans` or `mufluor` column.
+
+When it reads a file, EELSdb puts the energy axis in increasing order and drops a repeated energy, keeping its first point. The file checks say when this happens. If the energy steps are not all equal, the spectrum page shows the step as "variable".
 
 EELSdb stores the file that you upload without a change.
 At review, the moderator adds an MSA file and a HyperSpy file made from it.

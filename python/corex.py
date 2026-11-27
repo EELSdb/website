@@ -18,15 +18,15 @@ import sys
 import unicodedata
 import zipfile
 
+from eelsdb import axis2000
 from eelsdb._elements import SYMBOLS
+from eelsdb.axis2000 import edges
 from record_api import ROOT
 
 FIXTURE = ROOT / "data" / "fixtures" / "corex.json"
 CACHE = ROOT / "data" / "cache" / "files"
 FIRST_ID = 30001
-SHELLS = {"1s": "K", "2s": "L1", "2p": "L2,3", "3s": "M1", "3p": "M2,3", "3d": "M4,5"}
 UNITS = {"main": "counts", "impurity_removed": "counts", "os": "oscillator strength", "os_smoothed": "oscillator strength"}
-KEY_ALIASES = {"alpha form la": "alpha formula"}
 # Headers whose Edge disagrees with the file name and the energy range.
 EDGE_FIXES = {
     "a1-0sill.os": "Si 2p 2s",
@@ -39,25 +39,7 @@ EDGE_FIXES = {
 
 
 def parse(text, name=""):
-    """Header fields (lower-case keys), the column-label line and the numeric rows of one .os file."""
-    header, labels, rows = {}, "", []
-    for line in text.splitlines():
-        s = line.strip()
-        if not s:
-            continue
-        if s.startswith("*"):
-            m = re.match(r"\*\s*([A-Za-z][A-Za-z. ]*?)\s*:\s*(.*)", s)
-            if m:
-                key = m[1].lower()
-                header[KEY_ALIASES.get(key, key)] = m[2].strip()
-            if "E (e" in s:
-                labels = s
-            continue
-        try:
-            rows.append([float(v) for v in s.replace(",", " ").split()])
-        except ValueError:
-            # Some files have a column-tag row ("x  3y  1y") before the data.
-            continue
+    header, labels, rows = axis2000.parse(text)
     if name in EDGE_FIXES:
         header["edge"] = EDGE_FIXES[name]
     return header, labels, rows
@@ -76,16 +58,6 @@ def curves(labels, ncols):
         return [("main", 0, 1), ("os", 0, 2), ("os_smoothed", 0, 3)]
     # Three spectra: raw, raw with an impurity (N2, O2) subtracted, and oscillator strength from the latter.
     return [("main", 0, 1), ("impurity_removed", 0, 2), ("os", 0, 3)]
-
-
-def edges(text):
-    """'Si2p 2s' -> [('Si', 'L2,3'), ('Si', 'L1')]; '01s' is O 1s."""
-    out, element = [], None
-    for sym, shell in re.findall(r"([A-Z][a-z]?|0)?\s*([123][spd])", text):
-        element = ("O" if sym == "0" else sym) or element
-        if element in SYMBOLS and (element, SHELLS[shell]) not in out:
-            out.append((element, SHELLS[shell]))
-    return out
 
 
 def slugify(text):

@@ -295,10 +295,65 @@ def _get(md, path):
     return md
 
 
+REF_FIELDS = {"doi": "doi", "title": "title", "authors": "authors", "journal": "journal", "year": "year", "volume": "volume",
+              "issue": "issue number", "page": "pages"}
+Y_UNITS = {"linear absorption": "mu", "optical density": "optical_density"}
+
+
+def read_axis2000(path):
+    """aXis2000 `.xas` (X-ray absorption) and Corex `.os` (gas-phase ISEELS) files: energy, then one or more y columns.
+
+    Contact details and the eV range in the header are left out of `header`; any email address in it is listed in `emails`.
+    """
+    from eelsdb.axis2000 import edges, parse
+    from eelsdb.checks import EMAIL
+
+    path = Path(path)
+    h, _, rows = parse(path.read_text(encoding="latin-1"))
+    rows = [r for r in rows if len(r) == len(rows[0])] if rows else []
+    if not rows or len(rows[0]) < 2:
+        raise ValueError("no columns of energy and intensity in this file")
+    data = np.array(rows)
+    title = h.get("common name") or h.get("name")
+    formula = h.get("alpha formula") or h.get("formula")
+    ref = {k: h[f] for k, f in REF_FIELDS.items() if h.get(f)}
+    if "unpub" in ref.get("journal", "").lower():
+        del ref["journal"]
+    units = next((u for label, u in Y_UNITS.items() if label in h.get("y axis", "").lower()), None)
+    header = {"TITLE": title, "formula": formula, "edges": [f"{e}_{x}" for e, x in edges(h.get("edge", ""))] or None,
+              "source_purity": h.get("source and purity"), "description": h.get("comments"),
+              "acquisition_mode": h.get("acquisition mode"), "ref": ref or None, "intensity_units": units,
+              "extra_columns": data.shape[1] - 2, "emails": EMAIL.findall(" ".join(h.values())) or None}
+    if path.suffix.lower() == ".os":
+        reference = h.get("reference", "")
+        header |= {"phase": "gas", "reference": None if "unpub" in reference.lower() else reference or None}
+    else:
+        header["xas"] = {k: v for k, v in {"intensity_column": h.get("y axis") or "absorption", "sample": title, "formula": formula}.items() if v}
+    return Spectrum(data[:, 0], data[:, 1], path.suffix.lower().lstrip("."), {k: v for k, v in header.items() if v is not None})
+
+
 READERS = {".dm3": "digitalmicrograph", ".dm4": "digitalmicrograph", ".emd": "emd", ".hspy": "hspy", ".ser": "tia", ".emi": "tia"}
 
 
+def tidy_axis(sp):
+    """Sort by energy and drop repeated energies, keeping the first; header["axis_tidied"] says what changed."""
+    if sp.energy is None or sp.energy.shape != np.shape(sp.intensity) or sp.energy.size < 2:
+        return sp
+    order = np.argsort(sp.energy, kind="stable")
+    energy = sp.energy[order]
+    keep = np.concatenate(([True], np.diff(energy) != 0))
+    is_sorted, dropped = bool(np.any(order != np.arange(order.size))), int(np.sum(~keep))
+    if is_sorted or dropped:
+        sp.energy, sp.intensity = energy[keep], np.asarray(sp.intensity)[order][keep]
+        sp.header = {**sp.header, "axis_tidied": {"sorted": is_sorted, "dropped": dropped}}
+    return sp
+
+
 def read_any(path):
+    return tidy_axis(_read_any(path))
+
+
+def _read_any(path):
     """Any supported file as a Spectrum; `header` holds acquisition values found in it (kV, mrad, s).
 
     Spectrum images are summed to one spectrum, so they can be plotted, and keep their grid in navigation_shape. Files without an energy-loss axis (for example a
@@ -328,6 +383,8 @@ def read_any(path):
         return read_nexus(path)
     if ext in (".dat", ".xmu", ".nor"):
         return read_columns(path)
+    if ext in (".xas", ".os"):
+        return read_axis2000(path)
     if ext not in READERS:
         raise ValueError(f"cannot read {ext} files")
     reader = importlib.import_module(f"rsciio.{READERS[ext]}")

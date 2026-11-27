@@ -9,6 +9,8 @@ const TYPES: Record<string, string> = {
   txt: "text/plain; charset=utf-8",
   csv: "text/plain; charset=utf-8",
   xdi: "text/plain; charset=utf-8",
+  xas: "text/plain; charset=utf-8",
+  os: "text/plain; charset=utf-8",
   hspy: "application/x-hdf5",
   emd: "application/x-hdf5",
   zip: "application/zip",

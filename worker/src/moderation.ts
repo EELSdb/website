@@ -3,7 +3,7 @@ import type { User } from "./auth";
 import { sendEmail } from "./email";
 import type { ParsedForm } from "./submit/form";
 import { mediaType } from "./files";
-import { coreStatements } from "./submit/store";
+import { coreStatements, sha256Hex } from "./submit/store";
 
 export type Decision = "approve" | "request_changes" | "reject";
 export const DECISIONS: Decision[] = ["approve", "request_changes", "reject"];
@@ -22,11 +22,11 @@ const parseJson = (s: string | null) => {
 };
 
 export type StagedFile = { key: string; filename: string; bytes: number; sha256: string };
-export type ProcessingRecord = { tools: { tool: string; version: string }[]; warnings?: unknown; values?: Record<string, number | null> };
+export type ProcessingRecord = { tools: { tool: string; version: string }[]; warnings?: unknown; values?: Record<string, number | boolean | null> };
 /** What an edit submission proposes, and what review has prepared for it; applied on approval. */
 export type EditChange = {
   form: ParsedForm;
-  file: { key: string; name: string; bytes: number } | null;
+  file: { key: string; name: string; bytes: number; sha256?: string } | null;
   processed?: Record<string, StagedFile>;
   processing?: ProcessingRecord;
 };
@@ -44,8 +44,8 @@ export function processingStatements(db: D1Database, spectrumId: number, record:
   const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
   if (n(v.min_energy_ev) !== null || n(v.max_energy_ev) !== null || n(v.step_ev) !== null) {
     statements.push(
-      db.prepare("UPDATE spectra SET min_energy_ev = COALESCE(?, min_energy_ev), max_energy_ev = COALESCE(?, max_energy_ev), step_ev = COALESCE(?, step_ev), legacy_v1 = NULL WHERE id = ?")
-        .bind(n(v.min_energy_ev), n(v.max_energy_ev), n(v.step_ev), spectrumId),
+      db.prepare("UPDATE spectra SET min_energy_ev = COALESCE(?1, min_energy_ev), max_energy_ev = COALESCE(?2, max_energy_ev), step_ev = IIF(?4 = 0, NULL, COALESCE(?3, step_ev)), step_uniform = COALESCE(?4, step_uniform), legacy_v1 = NULL WHERE id = ?5")
+        .bind(n(v.min_energy_ev), n(v.max_energy_ev), n(v.step_ev), typeof v.step_uniform === "boolean" ? Number(v.step_uniform) : null, spectrumId),
     );
   }
   return statements;
@@ -58,7 +58,7 @@ export async function submissionDetail(db: D1Database, id: number) {
   const { results: files } = await db.prepare("SELECT role, variant, note, r2_key, filename, bytes, sha256 FROM files WHERE spectrum_id = ? ORDER BY id").bind(sub.spectrum_id).all<any>();
   const change = parseJson(extra.change_json) as EditChange | null;
   // A new file in an edit is not attached to the spectrum until approval; reviewers get it as role "edit".
-  if (change?.file) files.push({ role: "edit", r2_key: change.file.key, filename: change.file.name, bytes: change.file.bytes, sha256: null });
+  if (change?.file) files.push({ role: "edit", r2_key: change.file.key, filename: change.file.name, bytes: change.file.bytes, sha256: change.file.sha256 ?? null });
   return {
     ...sub,
     browser_checks: parseJson(extra.browser_checks_json),
@@ -66,6 +66,17 @@ export async function submissionDetail(db: D1Database, id: number) {
     moderator_notes: extra.moderator_notes,
     files,
   };
+}
+
+/** Published or pending spectra whose original or legacy file is byte-for-byte the submission's file. */
+export async function duplicateSpectra(db: D1Database, d: Detail) {
+  const sha = ["edit", "original"].map((role) => d.files.find((f: any) => f.role === role)).find(Boolean)?.sha256;
+  if (!sha) return [];
+  const { results } = await db.prepare(
+    `SELECT DISTINCT s.slug, s.title FROM files f JOIN spectra s ON s.id = f.spectrum_id
+     WHERE f.sha256 = ? AND f.role IN ('original', 'legacy') AND s.status IN ('published', 'pending') AND s.id != ? ORDER BY s.id`,
+  ).bind(sha, d.spectrum_id).all<{ slug: string; title: string }>();
+  return results;
 }
 
 export const PROCESSED_ROLES = ["msa", "hspy", "metadata"];
@@ -106,7 +117,7 @@ export async function storeProcessed(env: Env, d: Detail, files: [string, File][
   for (const [role, file] of files) {
     const filename = file.name.replace(/[^\w.\-]+/g, "_") || `${d.slug}.${role}`;
     const bytes = await file.arrayBuffer();
-    const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const sha = await sha256Hex(bytes);
     // Per submission, so an edit's reprocessed file never replaces the published one before approval.
     const key = `files/${d.spectrum_id}/s${d.id}/${filename}`;
     await env.FILES.put(key, bytes, { httpMetadata: { contentType: mediaType(filename) }, sha256: sha });
@@ -163,8 +174,8 @@ export async function decide(env: Env, id: number, decision: Decision, notes: st
       // The legacy file stays at its old URL; the new upload becomes the original and the download.
       statements.push(
         db.prepare("DELETE FROM files WHERE spectrum_id = ? AND role IN ('original', 'legacy', 'msa', 'hspy', 'metadata')").bind(sub.spectrum_id),
-        db.prepare("INSERT INTO files (spectrum_id, role, r2_key, filename, media_type, bytes) VALUES (?, 'original', ?, ?, ?, ?)")
-          .bind(sub.spectrum_id, change.file.key, change.file.name, mediaType(change.file.name), change.file.bytes),
+        db.prepare("INSERT INTO files (spectrum_id, role, r2_key, filename, media_type, bytes, sha256) VALUES (?, 'original', ?, ?, ?, ?, ?)")
+          .bind(sub.spectrum_id, change.file.key, change.file.name, mediaType(change.file.name), change.file.bytes, change.file.sha256 ?? null),
       );
     }
     for (const [role, f] of Object.entries(change.processed ?? {})) {

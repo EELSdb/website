@@ -39,6 +39,11 @@ def _info(code, message):
     return Finding(code, "info", message)
 
 
+def is_uniform(energy):
+    steps = np.diff(np.asarray(energy, float))
+    return steps.size == 0 or bool(np.allclose(steps, steps[0], rtol=1e-2, atol=1e-6))
+
+
 def check_axis(energy, intensity, header_axis=None):
     """Energy axis present, increasing, matching the intensities and (for MSA) the header."""
     energy, intensity = np.asarray(energy, float), np.asarray(intensity, float)
@@ -57,7 +62,7 @@ def check_axis(energy, intensity, header_axis=None):
     if np.any(steps <= 0):
         n = int(np.sum(steps <= 0))
         out.append(_err("energy_not_increasing", f"The energy axis goes backwards or repeats at {n} points."))
-    elif steps.size and not np.allclose(steps, steps[0], rtol=1e-2, atol=1e-6):
+    elif not is_uniform(energy):
         out.append(_info("non_uniform", "The energy steps are not all equal."))
     if header_axis is not None and len(header_axis) == energy.size and energy.size > 1:
         step = (energy[-1] - energy[0]) / (energy.size - 1)
@@ -364,10 +369,30 @@ def check_spectrum_image(navigation_shape):
                     "extract one spectrum and upload that instead.")]
 
 
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def check_header(header):
+    """Findings about what a file's header says, rather than its data."""
+    header = header or {}
+    findings = []
+    if any(EMAIL.search(str(v)) for v in header.values()):
+        findings.append(_warn("header_email", "The file header contains an email address. It will be public in the original file download."))
+    if (n := header.get("extra_columns") or 0) > 0:
+        findings.append(_info("extra_columns", f"This file has {n + 1} intensity columns. EELSdb read the first one. To share another column, save it in its own file and upload that file."))
+    if tidied := header.get("axis_tidied"):
+        n = tidied.get("dropped") or 0
+        dropped = f"{n} repeated point{'s were' if n != 1 else ' was'} dropped"
+        message = ("The energy axis was sorted into increasing order" + (f" and {dropped}." if n else ".") if tidied.get("sorted")
+                   else f"{dropped} from the energy axis.")
+        findings.append(_info("axis_tidied", message))
+    return findings
+
+
 def run_all(energy, intensity, *, spectrum_type=None, formula=None, elements=(), edges=(), edge_table=None,
-            thickness=None, header_axis=None, intensity_units="counts", navigation_shape=None):
+            thickness=None, header_axis=None, intensity_units="counts", navigation_shape=None, header=None):
     """Every check, in a stable order. Later checks are skipped when the axis is unusable."""
-    findings = check_spectrum_image(navigation_shape) + check_axis(energy, intensity, header_axis)
+    findings = check_spectrum_image(navigation_shape) + check_axis(energy, intensity, header_axis) + check_header(header)
     if any(f.severity == "error" and f.code in ("empty", "length_mismatch", "energy_not_finite") for f in findings):
         return findings
     findings += check_intensity(intensity, intensity_units)
