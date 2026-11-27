@@ -1336,7 +1336,7 @@ html:not(.js) .picture-file label { display: none; }
 .profile-head > div { min-width: 0; }
 .profile-head h1 { margin: 0; }
 .profile-head .profile-edit { margin-left: auto; align-self: flex-start; }
-.profile-email { margin: 0.5rem 0 0; }
+.profile-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .profile-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 .role-badge { font-size: 0.8rem; font-weight: 600; letter-spacing: 0; }
 .profile-facts { margin: 0.3rem 0 0; }

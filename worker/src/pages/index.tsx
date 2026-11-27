@@ -290,13 +290,15 @@ async function authorPage(c: C) {
               ))}
             </ul>
           )}
-          {shownEmail && <p class="profile-email"><a href={`mailto:${shownEmail}`}>{shownEmail}</a></p>}
-          {contactable &&
-            (viewer ? (
-              <p><a class="button secondary" href={`/author/${slug}/contact/`}>Contact {name}</a></p>
-            ) : (
-              <p class="hint"><a href={`/login/?next=${encodeURIComponent(`/author/${slug}/contact/`)}`}>Sign in</a> to contact {name} through EELSdb.</p>
-            ))}
+          {viewer && (contactable || shownEmail) && (
+            <p class="profile-contact">
+              {contactable && <a class="button secondary" href={`/author/${slug}/contact/`}>Contact {name}</a>}
+              {shownEmail && <a href={`mailto:${shownEmail}`}>{shownEmail}</a>}
+            </p>
+          )}
+          {!viewer && contactable && (
+            <p class="hint"><a href={`/login/?next=${encodeURIComponent(`/author/${slug}/contact/`)}`}>Sign in</a> to contact {name} through EELSdb.</p>
+          )}
         </div>
         {edit && <a class="button secondary profile-edit" href={edit}>Edit</a>}
       </div>
