@@ -54,6 +54,7 @@ export async function spectrumMarkdown(db: D1Database, slug: string) {
     ]),
     "## Specimen",
     list([
+      ["Name", s.title],
       ["Formula", s.formula],
       ["Elements", s.elements],
       ["Edges", s.edges.map((e) => `${e.element} ${e.edge}`)],

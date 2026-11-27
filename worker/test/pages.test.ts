@@ -84,6 +84,19 @@ describe("pages", () => {
     expect(browse).toMatch(/<button[^>]*class="drop-toggle"/);
   });
 
+  it("names the specimen above its formula and labels the original file by type", async () => {
+    const s = await env.DB.prepare("SELECT slug, title FROM spectra WHERE id = 30417").first<any>();
+    const { html } = await page(`/spectra/${s.slug}/`);
+    const title = s.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/&/g, "&(?:amp;)?");
+    expect(html).toMatch(new RegExp(`<dt>Name</dt>\\s*<dd>${title}</dd>\\s*<dt>Formula</dt>`));
+    expect(html).toContain("Original file (.os)");
+  });
+
+  it("welcomes spectroscopists on the home page", async () => {
+    const { html } = await page("/");
+    expect(html).toContain("shared by spectroscopists, microscopists and spectromicroscopists");
+  });
+
   it("home shows live counts", async () => {
     const { status, html } = await page("/");
     expect(status).toBe(200);
@@ -229,6 +242,7 @@ describe("pages", () => {
     expect(html).toContain('value="/spectra/mlc-nanotube-ylas-tas2/download/hspy"');
     expect(html).toContain("https://eelsdb.eu/spectra/mlc-nanotube-ylas-tas2/download/hspy");
     expect(html).not.toContain('signal_type');
+    expect(html).not.toContain('id="download-versions"');
   });
 
   it("lists other spectra from the contributor with their comments", async () => {

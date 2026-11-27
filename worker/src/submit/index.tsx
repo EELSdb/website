@@ -85,7 +85,7 @@ async function Suggested(props: { db: D1Database; table: "eels_acquisition" | "x
   return <div class="grid-2" data-suggest={JSON.stringify({ prefix, columns, keys, rows: rows.map((r) => [...r.names, r.n]) })}>{props.children}</div>;
 }
 
-const Req = (props: { eels?: boolean }) => <span class={`req${props.eels ? " req-eels" : ""}`} aria-hidden="true">*</span>;
+const Req = () => <span class="req" aria-hidden="true">*</span>;
 
 function Field(props: { name: string; label: string; errors: Record<string, string>; hint?: string; required?: boolean; children: Child }) {
   const error = props.errors[props.name];
@@ -107,9 +107,9 @@ function Measured(props: { name: string; label: string; unit: string; v: Values;
   const { name, v } = props;
   return (
     <fieldset class={`field measured${props.errors[name] || props.errors[`${name}_uncertainty`] ? " has-error" : ""}`} data-measured={name}>
-      <legend>{props.label}<Req eels /></legend>
+      <legend>{props.label}<Req /></legend>
       <div class="measured-row">
-        <input id={`f-${name}`} name={name} type="number" step="any" min="0" value={v[name] ?? ""} aria-label={`${props.label} (${props.unit})`} aria-required={String(v.type !== "xrayabs")} data-eels-required />
+        <input id={`f-${name}`} name={name} type="number" step="any" min="0" value={v[name] ?? ""} aria-label={`${props.label} (${props.unit})`} aria-required="true" />
         <span class="unit">{props.unit}</span>
         <label class="check"><input type="checkbox" name={`${name}_approx`} value="1" checked={!!v[`${name}_approx`]} /> Approximate</label>
         <label class="check"><input type="checkbox" name={`${name}_unknown`} value="1" checked={!!v[`${name}_unknown`]} /> Unknown</label>
@@ -127,6 +127,7 @@ function Measured(props: { name: string; label: string; unit: string; v: Values;
 }
 
 const STEPS: [id: string, title: string, hint: string][] = [
+  ["technique", "EELS or X-ray absorption", "What you measured"],
   ["files", "Files", "Upload and check"],
   ["specimen", "Specimen", "What you measured"],
   ["xas", "X-ray absorption", "Beamline and detection"],
@@ -135,6 +136,9 @@ const STEPS: [id: string, title: string, hint: string][] = [
   ["reference", "Reference", "Paper and links"],
   ["review", "Review", "Check and submit"],
 ];
+
+/** Fields that do not apply to X-ray absorption: disabled for it, so the browser neither shows nor sends them. */
+const EelsOnly = (props: { v: Values; children: Child }) => <fieldset class="eels-only" disabled={props.v.type === "xrayabs"}>{props.children}</fieldset>;
 
 function StepNav(props: { back?: boolean; next?: string }) {
   return (
@@ -293,6 +297,20 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
         <form method="post" enctype="multipart/form-data" class="submit-form" id="submit-form" novalidate data-edit={props.edit ? "1" : undefined}
           data-current-file={props.edit?.file?.url} data-current-name={props.edit?.file?.name} data-slug={props.edit?.slug}>
           <p class="hint required-legend"><Req /> Required</p>
+          <Step id="technique">
+            <div class="technique-choice" role="radiogroup" aria-label="EELS or X-ray absorption">
+              <label>
+                <input type="radio" name="technique" value="eels" required checked={!!v.type && v.type !== "xrayabs"} />
+                <span><strong>EELS</strong> Electron energy-loss spectroscopy: core loss, low loss or zero loss.</span>
+              </label>
+              <label>
+                <input type="radio" name="technique" value="xas" required checked={v.type === "xrayabs"} />
+                <span><strong>X-ray absorption</strong> NEXAFS: near-edge fine structure at core edges, up to about 3 keV.</span>
+              </label>
+            </div>
+            <StepNav next="Continue" />
+          </Step>
+
           <Step id="files">
             <div class="dropzone" id="dropzone" hidden>
               <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -354,14 +372,14 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
               )}
             </div>
             <input type="hidden" name="browser_checks" id="browser-checks" value="" />
-            <StepNav next="Continue" />
+            <StepNav back next="Continue" />
           </Step>
 
           <Step id="specimen">
             <p class="hint step-intro" data-prefilled hidden>Some fields are filled in from your file. Please check them.</p>
             <div class="grid-2">
               <Field name="title" label="Specimen name" errors={errors} required>{input("title", v, { required: true, maxlength: 200 })}</Field>
-              <Field name="type" label="Spectrum type" errors={errors} required hint="X-ray absorption means NEXAFS: near-edge fine structure at core edges, up to about 3 keV.">
+              <Field name="type" label="Spectrum type" errors={errors} required>
                 <select id="f-type" name="type" required>
                   <option value="">Choose…</option>
                   {Object.entries(TYPE_NAMES).map(([code, name]) => (
@@ -374,7 +392,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
                 <p class="formula-warning" id="formula-warning" aria-live="polite" hidden></p>
               </Field>
               <Field name="elements" label="Elements" errors={errors} hint="Filled from the formula; correct it if needed.">{input("elements", v, { placeholder: "Fe, O", "data-names": JSON.stringify(NAMES) })}</Field>
-              <Field name="edges" label="Edges" errors={errors} hint='Separate with semicolons, for example "Fe_L2,3; O_K".'>{input("edges", v)}</Field>
+              <Field name="edges" label="Edges" errors={errors} hint='Separate with semicolons, for example "Fe_L2,3; O_K" or "C 1s; N 1s".'>{input("edges", v)}</Field>
               <Field name="keywords" label="Keywords" errors={errors} hint="Comma-separated.">{input("keywords", v)}</Field>
             </div>
             <div class="grid-2">
@@ -397,7 +415,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
           </Step>
 
           <Step id="xas" hidden={v.type !== "xrayabs"}>
-            <p class="hint">XDI files fill these in. The beam energy and angles in the next step do not apply to X-ray absorption.</p>
+            <p class="hint">XDI files fill these in.</p>
             <Suggested
               db={c.env.DB}
               table="xas_acquisition"
@@ -432,9 +450,10 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
               <Field name="acquisition_mode" label="Acquisition mode" errors={errors}>{input("acquisition_mode", v, { placeholder: "STEM, TEM image, diffraction…" })}</Field>
             </Suggested>
 
+            <EelsOnly v={v}>
             <fieldset class={`field${errors.beam_energy || errors.beam_energy_uncertainty || errors.beam_energy_choice ? " has-error" : ""}`} data-measured="beam_energy">
-              <legend>Beam energy<Req eels /></legend>
-              <div class="choice-buttons" role="radiogroup" aria-label="Beam energy" aria-required={String(v.type !== "xrayabs")} data-eels-required>
+              <legend>Beam energy<Req /></legend>
+              <div class="choice-buttons" role="radiogroup" aria-label="Beam energy" aria-required="true">
                 {BEAM_ENERGIES.map((kv) => (
                   <label><input type="radio" name="beam_energy_choice" value={String(kv)} checked={choice === String(kv)} /><span>{kv} kV</span></label>
                 ))}
@@ -461,7 +480,6 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
             </div>
 
             <div class="grid-3">
-              <Field name="resolution_ev" label="Energy resolution (eV)" errors={errors}>{input("resolution_ev", v, { type: "number", step: "any", min: 0 })}</Field>
               <Field name="dispersion_ev" label="Dispersion (eV/channel)" errors={errors}>{input("dispersion_ev", v, { type: "number", step: "any", min: 0 })}</Field>
               <Field name="monochromated" label="Monochromated" errors={errors}>
                 <select id="f-monochromated" name="monochromated">
@@ -470,9 +488,14 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
                   <option value="0" selected={v.monochromated === "0"}>No</option>
                 </select>
               </Field>
+              <Field name="probe_size_nm2" label="Probe size (nm²)" errors={errors}>{input("probe_size_nm2", v, { type: "number", step: "any", min: 0 })}</Field>
+            </div>
+            </EelsOnly>
+
+            <div class="grid-2">
+              <Field name="resolution_ev" label="Energy resolution (eV)" errors={errors}>{input("resolution_ev", v, { type: "number", step: "any", min: 0 })}</Field>
               <Field name="integration_time_s" label="Integration time (s)" errors={errors}>{input("integration_time_s", v, { type: "number", step: "any", min: 0 })}</Field>
               <Field name="readouts" label="Number of readouts" errors={errors}>{input("readouts", v, { type: "number", step: "1", min: 0 })}</Field>
-              <Field name="probe_size_nm2" label="Probe size (nm²)" errors={errors}>{input("probe_size_nm2", v, { type: "number", step: "any", min: 0 })}</Field>
               <Field name="beam_current" label="Beam current" errors={errors}>{input("beam_current", v)}</Field>
             </div>
             <StepNav back next="Continue" />
@@ -501,9 +524,12 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
                   <option value="0" selected={v.gain_variation === "0"}>No</option>
                 </select>
               </Field>
-              <Field name="thickness_t_lambda" label="Relative thickness (t/λ)" errors={errors}>{input("thickness_t_lambda", v, { type: "number", step: "any", min: 0 })}</Field>
             </div>
             <Field name="calibration" label="Energy calibration" errors={errors}>{input("calibration", v, { placeholder: "e.g. zero-loss peak at 0 eV" })}</Field>
+            <EelsOnly v={v}>
+            <div class="grid-3">
+              <Field name="thickness_t_lambda" label="Relative thickness (t/λ)" errors={errors}>{input("thickness_t_lambda", v, { type: "number", step: "any", min: 0 })}</Field>
+            </div>
             <fieldset class="field">
               <legend>Deconvolution</legend>
               <div class="checks-row">
@@ -519,6 +545,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
               </div>
               {input("deconv_other", v, { placeholder: "Other method", "aria-label": "Other deconvolution method" })}
             </fieldset>
+            </EelsOnly>
             <StepNav back next="Continue" />
           </Step>
 

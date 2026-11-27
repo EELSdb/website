@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { checkUpload, parseForm, slugify } from "../src/submit/form";
+import { checkUpload, normaliseEdge, parseForm, slugify } from "../src/submit/form";
+import submitJs from "../public/submit.js?raw";
 import { MAX_PER_HOUR, canonicalNames } from "../src/submit/index";
 import { sessionFor } from "./helpers/session";
 
@@ -63,6 +64,22 @@ describe("form parsing", () => {
   it("validates edges, numbers and DOIs", () => {
     const { errors } = parseForm({ ...fields, edges: "C_K; Qq_K", resolution_ev: "-1", ref_doi: "nope" });
     expect(Object.keys(errors).sort()).toEqual(["edges", "ref_doi", "resolution_ev"]);
+  });
+
+  it("reads XAS edge names", () => {
+    const want = [
+      { element: "C", edge: "K" }, { element: "N", edge: "K" }, { element: "Fe", edge: "L3" },
+      { element: "Cu", edge: "L2,3" }, { element: "Ni", edge: "L2" }, { element: "Zn", edge: "M4,5" },
+    ];
+    expect(parseForm({ ...fields, edges: "C 1s; N1s; Fe 2p3/2; Cu 2p; Ni 2p1/2; Zn 3d" }).form.edges).toEqual(want);
+    expect(parseForm({ ...fields, edges: "C 1s, N 1s" }).form.edges).toEqual(want.slice(0, 2));
+    expect(parseForm({ ...fields, edges: "Fe_L2,3, O K" }).form.edges).toEqual([{ element: "Fe", edge: "L2,3" }, { element: "O", edge: "K" }]);
+    expect(normaliseEdge("C_1s")).toBe("C_K");
+    expect(parseForm({ ...fields, edges: "C 4s" }).errors).toHaveProperty("edges");
+  });
+
+  it("keeps the browser's shell map in step", () => {
+    expect(submitJs).toContain('const SHELLS = { "1s": "K", "2s": "L1", "2p": "L2,3", "2p1/2": "L2", "2p3/2": "L3", "3s": "M1", "3p": "M2,3", "3d": "M4,5" };');
   });
 
   it("does not require angles for X-ray absorption", () => {
@@ -261,6 +278,36 @@ describe("X-ray absorption", () => {
     });
     const page = await (await exports.default.fetch("https://eelsdb.eu/spectra/cu-foil/", { headers: { Cookie: cookie } })).text();
     expect(page).toContain("Si 111");
+  });
+
+  it("asks EELS or X-ray absorption before anything else", async () => {
+    const cookie = await sessionFor({ id: 6000010, display_name: "Xas Person" }, { email: true });
+    const html = await (await exports.default.fetch("https://eelsdb.eu/submit-data/", { headers: { Cookie: cookie } })).text();
+    expect(html.match(/data-step="(\w+)"/)?.[1]).toBe("technique");
+    expect(html).toContain('name="technique" value="eels"');
+    expect(html).toContain('name="technique" value="xas"');
+  });
+
+  it("drops EELS-only values from an X-ray absorption spectrum", async () => {
+    const cookie = await sessionFor({ id: 6000010, display_name: "Xas Person" }, { email: true });
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({
+      title: "Cu foil EELS leftovers", type: "xrayabs", formula: "Cu", agreement: "1", microscope: "13ID",
+      beam_energy_choice: "200", convergence: "20", collection: "30", dispersion_ev: "0.5", monochromated: "1", probe_size_nm2: "4",
+      thickness_t_lambda: "0.3", deconv_stephens: "1", deconv_other: "Wiener", resolution_ev: "0.1",
+    })) fd.append(k, v);
+    fd.append("file", new File([XDI], "cu.xdi"));
+    const res = await postSubmit(cookie, fd);
+    expect(res.status).toBe(302);
+    const id = Number(new URL(res.headers.get("location")!, "https://x").searchParams.get("submitted"));
+    expect(await env.DB.prepare(
+      "SELECT microscope, resolution_ev, beam_energy_kv, convergence_mrad, collection_mrad, dispersion_ev, monochromated, probe_size_nm2 FROM eels_acquisition WHERE spectrum_id = ?",
+    ).bind(id).first()).toEqual({
+      microscope: "13ID", resolution_ev: 0.1, beam_energy_kv: null, convergence_mrad: null, collection_mrad: null, dispersion_ev: null, monochromated: null, probe_size_nm2: null,
+    });
+    expect(await env.DB.prepare("SELECT thickness_t_lambda, thickness_source, deconv_stephens, deconv_other FROM treatment WHERE spectrum_id = ?").bind(id).first()).toEqual({
+      thickness_t_lambda: null, thickness_source: null, deconv_stephens: null, deconv_other: null,
+    });
   });
 
   it("rejects a file named .xdi that is not XDI", async () => {

@@ -23,7 +23,15 @@ New tools go in one of the tabs by that rule, and a short result that viewers sh
 - The y axis title is the sample name with the unit in brackets, for example "Graphite (counts)". When compared spectra share the main axis, the title is the unit only. A compared spectrum's axis has its name and the unit of the main spectrum's data, because the page does not know the units of a viewer's file.
 - The legend shows only when spectra are compared. It names the spectra and leaves out fit lines, which share their spectrum's colour.
 - A tooltip shows the values at the pointer. It interpolates each spectrum at the pointer's energy, because compared spectra rarely share energies (`uPlot.join` leaves gaps).
-- A drag zooms to the box drawn, on both axes. uPlot does not run a scale's range function for a scale that is set directly. The y zoom is therefore held in a variable that the y range function returns, and the zoom sets only x. A change to the processing settings, the colour scheme or "Show" clears the y zoom. A double-click resets both axes.
+- A drag zooms to the box drawn, on both axes. The submit form's preview plot zooms the same way, with the same code (`boxZoom` in `public/plot-tools.js`); there, a drag never adds an edge, and a click still does. uPlot does not run a scale's range function for a scale that is set directly. The y zoom is therefore held in a variable that the y range function returns, and the zoom sets only x. A change to the processing settings, the colour scheme or "Show" clears the y zoom. A double-click resets both axes.
+- A box smaller than 4 pixels in either direction, or one with no data point in its energy range, does nothing. Without this guard a stray drag could zoom into empty space.
+- Tick labels have as many decimals as the tick step needs, so 0.005 does not round to 0.01. Values from 10,000 up use compact notation (50K), with more decimals when a deep zoom makes the step small.
+- uPlot has no reset button and no menu, so both are plain HTML in `public/plot-tools.js`, which the submit form's preview plot shares. The page passes the actions in.
+  - A small "Reset zoom" button sits in the top-right corner of the plot area, inside the axes. It shows only while the plot is zoomed in, so it hides nothing the rest of the time, and viewers do not need to know that a double-click resets the zoom. It covers only its own footprint: a drag or click elsewhere on the plot works as before. While it shows, Tab reaches it.
+  - A right-click on the plot opens a menu: "Reset zoom", "Copy image", "Copy or download data…" and "Copy energy (284.53 eV)". "Copy image" does what the Export popover's "Copy image" does, with its format and background. "Copy or download data…" opens the Download dialog with the version on the plot chosen. "Copy energy" names the energy under the pointer when the menu opened, so viewers see what it copies. The submit form's menu has "Reset zoom" and "Copy energy".
+  - A long press (500 ms) opens the menu on touch screens, and Shift+F10 or the menu key opens it from the keyboard. The menu stays inside the window, the arrow keys move through it, and Esc, Tab, a click outside or a scroll closes it.
+  - A copy's result shows as a short line beside the Reset button.
+  - The plot can take focus. Esc on the focused plot resets the zoom when no menu is open.
 
 ### Compare
 
@@ -108,6 +116,7 @@ The page does view processing in plain JS (`worker/public/process.js`), not with
 - **Processing controls in a `<details>` under the plot.** Viewers did not find them.
 - **Values at the pointer in the legend.** uPlot shows "--" while the pointer is off the plot, which looks broken. The tooltip shows values only on hover.
 - **Zoom on energy only, with y fitted to the visible data.** The selection was a full-height band, but the y range then changed, so the zoom did not match the selection. A mode in which a flat drag zoomed only the energy was also tried. With independent axes it gave scaling that viewers could not predict.
+- **A toolbar row above the plot** with "Reset zoom", "Copy image" and "Download". The last two repeated the Export and Download buttons just above it, and the row took space while it did nothing useful.
 - **Fit a compared spectrum only when its data covers the whole window.** The default window starts at the reference's first channel, so compared spectra almost never got a fit. Fitting over the covered part of the window, with at least 10 channels, keeps the fit where it makes sense.
 
 ## Consequences

@@ -71,7 +71,7 @@ export function spectraFilter(q: z.infer<typeof ListQuery>) {
   if (q.formula) add("s.formula LIKE ? ESCAPE '\\'", like(q.formula));
   const accession = q.q ? parseAccession(q.q) : null;
   if (accession) add("s.accession = ?", accession);
-  else if (q.q) add("(s.title LIKE ? ESCAPE '\\' OR s.description LIKE ? ESCAPE '\\')", like(q.q), like(q.q));
+  else if (q.q) add("(s.title LIKE ? ESCAPE '\\' OR s.description LIKE ? ESCAPE '\\' OR s.formula = ?)", like(q.q), like(q.q), q.q);
   if (q.author?.length) {
     add(`(${q.author.map(() => "s.author_display LIKE ? ESCAPE '\\' OR s.author_slug = ?").join(" OR ")})`, ...q.author.flatMap((a) => [like(a.trim()), a.trim()]));
   }
@@ -85,19 +85,21 @@ export function spectraFilter(q: z.infer<typeof ListQuery>) {
   if (q.updated_since) add(`${MODIFIED_SQL} >= ?`, q.updated_since);
 
   const sort = SORT_SQL[q.sort];
+  const exactFormula = q.q && !accession;
   return {
     from: "FROM spectra s LEFT JOIN eels_acquisition a ON a.spectrum_id = s.id WHERE " + where.join(" AND "),
     binds,
-    orderBy: `${sort} IS NULL, ${sort} ${q.order === "desc" ? "DESC" : "ASC"}, s.id`,
+    orderBinds: exactFormula ? [q.q] : [],
+    orderBy: `${exactFormula ? "s.formula = ? DESC, " : ""}${sort} IS NULL, ${sort} ${q.order === "desc" ? "DESC" : "ASC"}, s.id`,
   };
 }
 
 /** The total and one page of ids for a list query. */
 export async function listSpectra(db: D1Database, q: z.infer<typeof ListQuery>) {
-  const { from, binds, orderBy } = spectraFilter(q);
+  const { from, binds, orderBy, orderBinds } = spectraFilter(q);
   const [count, ids] = await db.batch<Row>([
     db.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...binds),
-    db.prepare(`SELECT s.id ${from} ORDER BY ${orderBy} LIMIT ? OFFSET ?`).bind(...binds, q.per_page, (q.page - 1) * q.per_page),
+    db.prepare(`SELECT s.id ${from} ORDER BY ${orderBy} LIMIT ? OFFSET ?`).bind(...binds, ...orderBinds, q.per_page, (q.page - 1) * q.per_page),
   ]);
   return { total: count.results[0].n as number, ids: ids.results.map((r) => r.id as number) };
 }

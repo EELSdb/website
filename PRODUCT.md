@@ -21,7 +21,7 @@ The EELS Data Base (eelsdb.eu) is a free public database of reference spectra fo
 
 ## Positioning
 
-The community's own open reference collection for EELS, run by microscopists. It is built around the HyperSpy tools the field already uses. Its edge markers agree with exSpy, and it records where each acquisition value came from.
+The community's own open reference collection for EELS, run by microscopists and spectroscopists. It is built around the HyperSpy tools the field already uses. Its edge markers agree with exSpy, and it records where each acquisition value came from.
 
 ## Operating Context
 

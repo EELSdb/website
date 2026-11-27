@@ -326,7 +326,7 @@ export type SiteCard = { spectra: number; contributors: number; since: string | 
 
 export function siteCard(s: SiteCard) {
   let body = logo(HERO_LOGO, M - 4, M - 6, 150);
-  const sentence = `${s.spectra} spectra from ${s.contributors} microscopists${s.since ? `, shared since ${s.since}` : ""}.`;
+  const sentence = `${s.spectra} spectra from ${s.contributors} contributors${s.since ? `, shared since ${s.since}` : ""}.`;
   const leadSize = s.title ? 52 : 34;
   const lead = s.title ? [s.title] : wrap("Open reference spectra for electron energy-loss and X-ray absorption spectroscopy.", leadSize, 600, 440, 4, -0.02);
   const facts = wrap(sentence, 24, 400, 440, 2);

@@ -16,10 +16,11 @@ Contributors are experimentalists. They submit rarely, and often send a backlog 
 The contributor flow at `/submit-data/` has these steps:
 
 1. The contributor signs in. The site does not accept anonymous submissions. Submitting needs a confirmed email address, so the moderation emails reach the contributor. A site setting can also require a linked ORCID iD ([ADR 0018](/docs/adr/0018-sign-in/)).
-2. The contributor drops one or more files. Pyodide starts to load when the page opens. Each file gets a card with the check result and a plot. The page assigns roles automatically.
-3. The form pre-fills fields from the file: the MSA or XDI header, DM tags and the energy range. Pre-filled fields stay tinted until the contributor edits them.
-4. The form has steps, and it validates each step. The XAS step appears only for XAS. A review step runs the checks again.
-5. The page sends the form as a background POST, so the files survive a validation error. Without JavaScript, the form is one long page.
+2. The contributor chooses EELS or X-ray absorption. The other steps appear only after this choice, because most of the form depends on it. EELS limits the spectrum type to core loss, low loss and zero loss. X-ray absorption sets the type. If a file looks like the other technique, its card says so, but the form does not switch on its own.
+3. The contributor drops one or more files. Pyodide starts to load when the page opens. Each file gets a card with the check result and a plot. The page assigns roles automatically.
+4. The form pre-fills fields from the file: the MSA or XDI header, DM tags and the energy range. Pre-filled fields stay tinted until the contributor edits them.
+5. The form has steps, and it validates each step. The XAS step appears only for XAS. A review step runs the checks again.
+6. The page sends the form as a background POST, so the files survive a validation error. Without JavaScript, the form is one long page.
 
 ### Server on submit
 
@@ -40,6 +41,7 @@ The form uses Turnstile. The server derives content types from file extensions a
   - The spectrum file, for new submissions.
   - The licence agreement.
   - The beam energy and both angles, except for XAS. "Unknown" is an allowed answer ([ADR 0013](/docs/adr/0013-beam-energy-and-angles/)).
+- EELS-only fields are not shown or stored for X-ray absorption: the beam energy, the angles, the dispersion, monochromation, the probe size, the thickness and deconvolution. The form disables them, and the server drops them as well, because drafts and edits can still send them. When an edit changes a spectrum between EELS and X-ray absorption, its technique follows the type.
 - A contributor can paste a DOI to fill the reference from CrossRef. A free-text reference is also allowed.
 
 ### Moderation

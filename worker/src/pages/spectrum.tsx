@@ -39,7 +39,8 @@ const href = (key: string) => `/${key.split("/").map(encodeURIComponent).join("/
 // Downloads that are text, so the dialog can copy them to the clipboard.
 const TEXT_FILE = /\.(msa|emsa|txt|csv|json|xdi|dat|xmu|nor)$/i;
 // Formats spectrum.js can parse for the plot.
-const PLOTTABLE = /\.(msa|emsa|txt|csv)$/i;
+export const PLOTTABLE = /\.(msa|emsa|txt|csv)$/i;
+const VERSIONED = new Set(["msa", "csv", "json", "xdi"]);
 
 const yesNo = (v: unknown) => (v === null || v === undefined ? null : Number(v) ? "Yes" : "No");
 
@@ -203,7 +204,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
         ]
       : []),
     ...(hspy && !xas ? [{ id: "hspy", label: "HyperSpy", hint: "HDF5 for HyperSpy, with the beam energy, angles and DOI in its metadata.", href: `${base}/hspy`, name: `${s.slug}.hspy` }] : []),
-    ...(original ? [{ id: "original", label: "Original file", hint: <>As the contributor uploaded it: <code>{original.filename}</code></>, href: href(original.r2_key), name: original.filename }] : []),
+    ...(original ? [{ id: "original", label: `Original file (.${original.filename.split(".").pop()!.toLowerCase()})`, hint: <>As the contributor uploaded it, with its header and every column: <code>{original.filename}</code></>, href: href(original.r2_key), name: original.filename }] : []),
   ];
   const variants = b.files.filter((f) => f.role === "variant" && !isOther(f.variant));
   const others = b.files.filter((f) => f.role === "variant" && isOther(f.variant));
@@ -212,13 +213,13 @@ export async function spectrumPage(c: Context<AppEnv>) {
   const axisLabel = (units: string) => (units === "counts" ? (s.type === "xrayabs" ? "Intensity" : "Counts") : UNIT_LABELS[units] ?? units);
   const versions = fileUrl
     ? [
-        { label: "Main spectrum", src: fileUrl, axis: axisLabel(s.intensity_units) },
+        { label: "Main spectrum", src: fileUrl, axis: axisLabel(s.intensity_units), variant: null },
         ...variants
           .filter((f) => PLOTTABLE.test(f.filename))
-          .map((f) => ({ label: variantLabel(f.variant), src: href(f.r2_key), axis: axisLabel(variantUnits(f.variant) ?? s.intensity_units) })),
+          .map((f) => ({ label: variantLabel(f.variant), src: href(f.r2_key), axis: axisLabel(variantUnits(f.variant) ?? s.intensity_units), variant: f.variant })),
         ...others
           .filter((f) => PLOTTABLE.test(f.filename))
-          .map((f) => ({ label: `Other: ${short(f.note ?? f.filename)}`, src: href(f.r2_key), axis: axisLabel(s.intensity_units) })),
+          .map((f) => ({ label: `Other: ${short(f.note ?? f.filename)}`, src: href(f.r2_key), axis: axisLabel(s.intensity_units), variant: f.variant })),
       ]
     : [];
   // Fourier-ratio deconvolution needs a low-loss spectrum of the same area: the uploaded one, else a linked low-loss spectrum.
@@ -407,7 +408,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
           <label><input type="checkbox" id="show-edges" checked /> Edge onsets (exSpy)</label>
           <label><input type="checkbox" id="show-minor" /> Minor edges</label>
           <span class="quant-summary" id="quant-summary" hidden></span>
-          <span class="plot-hint">Drag a box to zoom, double-click to reset</span>
+          <span class="plot-hint">Drag a box to zoom</span>
         </div>
       </div>
 
@@ -555,6 +556,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
           <h2>Specimen</h2>
           <MetaList
             items={[
+              ["Name", s.title],
               ["Formula", s.formula && <Formula formula={s.formula} />],
               ["Elements", b.elements.join(", ")],
               ["Edges", b.edges.length ? <EdgeList b={b} /> : null],
@@ -737,25 +739,27 @@ export async function spectrumPage(c: Context<AppEnv>) {
               <CopyButton target="cite-bib" what="BibTeX" />
             </div>
           </details>
+          {versions.length > 1 && (
+            <fieldset class="download-formats" id="download-versions">
+              <legend>Versions</legend>
+              {versions.map((v, i) => (
+                <label>
+                  <input type="checkbox" name="download-version" value={v.variant ?? ""} checked={i === 0} />
+                  <span>{v.label}</span>
+                </label>
+              ))}
+              <p class="hint" id="download-versions-hint" hidden>This format holds the main spectrum only.</p>
+            </fieldset>
+          )}
           <fieldset class="download-formats">
             <legend>Format</legend>
             {downloads.map((d, i) => (
               <label>
-                <input type="radio" name="download-format" value={d.href} data-name={d.name} data-text={TEXT_FILE.test(d.name) ? "1" : undefined} checked={i === 0} />
+                <input type="radio" name="download-format" value={d.href} data-name={d.name} data-text={TEXT_FILE.test(d.name) ? "1" : undefined} data-versioned={VERSIONED.has(d.id) ? "1" : undefined} checked={i === 0} />
                 <span><strong>{d.label}</strong> <span class="muted small">{d.hint}</span></span>
               </label>
             ))}
           </fieldset>
-          {variants.length > 0 && (
-            <>
-              <h3>Other versions</h3>
-              <ul class="plain-list small">
-                {variants.map((f) => (
-                  <li><a href={href(f.r2_key)} download={f.filename}>{variantLabel(f.variant)}</a> <span class="muted">({f.filename})</span></li>
-                ))}
-              </ul>
-            </>
-          )}
           {others.length > 0 && (
             <>
               <h3>Other spectra from the contributor</h3>

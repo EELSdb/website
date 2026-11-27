@@ -8,7 +8,8 @@ import { formatV2 } from "../api/v2";
 import { attachment } from "../files";
 import { parseSpectrum } from "../preview";
 import { recordDownload } from "../usage";
-import { visibleSpectrumId } from "./spectrum";
+import { PLOTTABLE, visibleSpectrumId } from "./spectrum";
+import { variantUnits } from "../submit/form";
 import { accessionId } from "../accession";
 
 export const FORMATS = ["msa", "csv", "json", "hspy", "xdi"] as const;
@@ -103,17 +104,24 @@ export async function downloadSpectrum(c: Context<AppEnv>) {
   const format = c.req.param("format") as (typeof FORMATS)[number];
   const id = await visibleSpectrumId(c, c.req.param("slug")!);
   const b = id === null ? null : await loadBundle(c.env.DB, id);
+  const version = c.req.query("version");
   const hspy = b?.files.find((f) => f.role === "hspy");
-  const key = format === "hspy" ? hspy?.r2_key : b?.legacyFile;
+  const key =
+    format === "hspy"
+      ? !version && hspy?.r2_key
+      : version
+        ? b?.files.find((f) => f.role === "variant" && f.variant === version && PLOTTABLE.test(f.filename))?.r2_key
+        : b?.legacyFile;
   const object = key && !(format === "xdi" && b?.spectrum.technique !== "xas") ? await c.env.FILES.get(key) : null;
   if (!b || !object) return c.notFound();
   let body: BodyInit = object.body;
   if (format !== "hspy") {
     const [x, y] = parseSpectrum(await object.text());
     if (x.length < 2) return c.notFound();
-    body = { msa: toMsa, csv: toCsv, json: toJson, xdi: toXdi }[format](b, x, y);
+    const units = variantUnits(version ?? "") ?? b.spectrum.intensity_units;
+    body = { msa: toMsa, csv: toCsv, json: toJson, xdi: toXdi }[format]({ ...b, spectrum: { ...b.spectrum, intensity_units: units } }, x, y);
   }
-  const name = `${b.spectrum.slug}.${format}`;
+  const name = version ? `${b.spectrum.slug}-${version}.${format}` : `${b.spectrum.slug}.${format}`;
   recordDownload(c, b.spectrum.id, format);
   return new Response(body, {
     headers: {

@@ -131,7 +131,8 @@ export function picker({ id, after, label, placeholder, describedby, chipsLabel,
       e.preventDefault();
       if (!shown) return open();
       if (matches.length) setActive((active + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
-    } else if (e.key === "Enter" && exact && /[\s,;]/.test(input.value.trim())) {
+    } else if (e.key === "Enter" && exact && (/[\s,;]/.test(input.value.trim()) || exact(input.value.trim()))) {
+      // A whole word wins over the highlighted suggestion: "N" with N already picked must not add Ne.
       e.preventDefault();
       input.value += " ";
       pickWords();

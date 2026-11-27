@@ -15,7 +15,14 @@ The contributor's comments are in the box below the title.
 
 ## Use the plot
 
-- Drag a box on the plot to zoom in to it. Double-click the plot to zoom out again.
+- Drag a box on the plot to zoom in to it. To zoom out again, click **Reset zoom** in the top-right corner of the plot, double-click the plot, or press Esc when the plot has focus. The **Reset zoom** button shows only while you are zoomed in.
+- Right-click the plot, or touch and hold it on a phone or tablet, for a menu:
+  - **Reset zoom**.
+  - **Copy image** copies the plot as an image, in the format and background chosen under **Export**.
+  - **Copy or download data…** opens the download choices, with the version on the plot selected.
+  - **Copy energy** copies the energy at the point where you opened the menu. The menu item shows the value, for example "Copy energy (284.53 eV)".
+
+  From the keyboard, press Shift+F10 when the plot has focus.
 - Hold the pointer over the plot to see the energy, and the intensity of each spectrum at that energy.
 - **Edge onsets (exSpy)** marks the onset energy of each listed edge, from the exSpy edge table.
 - **Minor edges** adds the weaker edges of the same elements.

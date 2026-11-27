@@ -3,38 +3,98 @@
 import { processSpectrum } from "/process.js";
 import { toSpectrum, traceStrokes } from "/digitise.js";
 import { highlightPython, hyperspyCode } from "/snippet.js";
+import { addPlotTools, boxZoom, copyEnergy, tickLabels, tooltip } from "/plot-tools.js";
 
+const downloadDialog = document.getElementById("download-dialog");
+const downloadLink = document.getElementById("download-link");
+const downloadCopy = document.getElementById("download-copy");
+const downloadStatus = document.getElementById("download-status");
+const versionsBox = document.getElementById("download-versions");
+// The version on the plot; the dialog preselects it.
+let current = null;
+const formatRadio = () => document.querySelector("[name=download-format]:checked");
+/** The address of a format radio's file for a variant code (null for the main spectrum). */
+function downloadHref(radio, variant = null) {
+  return radio.dataset.versioned && variant ? `${radio.value}?version=${encodeURIComponent(variant)}` : radio.value;
+}
+const downloadName = (radio, variant = null) =>
+  radio.dataset.versioned && variant ? radio.dataset.name.replace(/(\.\w+)$/, `-${variant}$1`) : radio.dataset.name;
+/** The variant codes to download: the checked versions, or the main spectrum for formats only it has. */
+function chosenVersions() {
+  if (!versionsBox) return [current?.variant ?? null];
+  if (!formatRadio().dataset.versioned) return [null];
+  return [...versionsBox.querySelectorAll(":checked")].map((box) => box.value || null);
+}
+function updateDownload() {
+  const radio = formatRadio();
+  const chosen = chosenVersions();
+  if (versionsBox) {
+    const mainOnly = !radio.dataset.versioned;
+    for (const box of versionsBox.querySelectorAll("input")) box.disabled = mainOnly;
+    document.getElementById("download-versions-hint").hidden = !mainOnly;
+  }
+  const label = downloadLink.querySelector(".dl-name");
+  if (chosen.length) {
+    downloadLink.href = downloadHref(radio, chosen[0]);
+    downloadLink.download = downloadName(radio, chosen[0]);
+    downloadLink.removeAttribute("aria-disabled");
+    label.textContent = chosen.length > 1 ? `Download ${chosen.length} files` : `Download ${downloadLink.download}`;
+  } else {
+    downloadLink.removeAttribute("href");
+    downloadLink.setAttribute("aria-disabled", "true");
+    label.textContent = "Download";
+  }
+  downloadCopy.disabled = !radio.dataset.text || chosen.length !== 1;
+  downloadCopy.title = !radio.dataset.text
+    ? "This format is not text, so it cannot be copied. Download it instead."
+    : chosen.length > 1
+      ? "Copy takes one file. Check one version, or download them."
+      : "";
+  downloadStatus.hidden = true;
+}
+function openDownload() {
+  for (const box of versionsBox?.querySelectorAll("input") ?? []) box.checked = box.value === (current?.variant ?? "");
+  updateDownload();
+  downloadDialog.showModal();
+}
 for (const button of document.querySelectorAll("[data-open]")) {
   button.addEventListener("click", (e) => {
     e.preventDefault();
-    document.getElementById(button.dataset.open).showModal();
+    if (button.dataset.open === "download-dialog") openDownload();
+    else document.getElementById(button.dataset.open).showModal();
   });
 }
-const downloadCopy = document.getElementById("download-copy");
-const downloadStatus = document.getElementById("download-status");
-for (const radio of document.querySelectorAll("[name=download-format]")) {
-  radio.addEventListener("change", () => {
-    const link = document.getElementById("download-link");
-    link.href = radio.value;
-    link.download = radio.dataset.name;
-    link.querySelector(".dl-name").textContent = `Download ${radio.dataset.name}`;
-    downloadCopy.disabled = !radio.dataset.text;
-    downloadStatus.hidden = true;
-    downloadCopy.title = radio.dataset.text ? "" : "This format is not text, so it cannot be copied. Download it instead.";
-  });
-}
+downloadDialog?.addEventListener("change", updateDownload);
+downloadLink?.addEventListener("click", (e) => {
+  const chosen = chosenVersions();
+  if (chosen.length < 2) return;
+  e.preventDefault();
+  const radio = formatRadio();
+  // Chrome drops all but the last of several downloads started in the same moment.
+  chosen.forEach((v, i) =>
+    setTimeout(() => {
+      const a = Object.assign(document.createElement("a"), { href: downloadHref(radio, v), download: downloadName(radio, v) });
+      a.click();
+    }, i * 300),
+  );
+});
+// Safari allows a clipboard write only if it starts in the click, so the text goes in as a promise.
+const copyFrom = (url) =>
+  navigator.clipboard.write([
+    new ClipboardItem({
+      "text/plain": fetch(url).then(async (res) => {
+        if (!res.ok) throw new Error(res.statusText);
+        return new Blob([await res.text()], { type: "text/plain" });
+      }),
+    }),
+  ]);
 // Copies the chosen format's text, exactly as the file would hold it.
 downloadCopy?.addEventListener("click", async () => {
-  const radio = document.querySelector("[name=download-format]:checked");
-  const url = radio.value;
+  const radio = formatRadio();
+  const [v] = chosenVersions();
   try {
-    // Safari allows a clipboard write only if it starts in the click, so the text goes in as a promise.
-    const text = fetch(url).then(async (res) => {
-      if (!res.ok) throw new Error(res.statusText);
-      return new Blob([await res.text()], { type: "text/plain" });
-    });
-    await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
-    showCopyResult(downloadStatus, true, `Copied ${radio.dataset.name}. Paste it into another program.`);
+    await copyFrom(downloadHref(radio, v));
+    showCopyResult(downloadStatus, true, `Copied ${downloadName(radio, v)}. Paste it into another program.`);
   } catch {
     showCopyResult(downloadStatus, false, "Your browser did not allow the copy. Download the file instead.");
   }
@@ -151,6 +211,7 @@ async function main() {
   const el = document.getElementById("plot");
   if (!el || !el.dataset.src) return;
   const versions = JSON.parse(el.dataset.versions || "[]");
+  current = versions[0] ?? null;
   // Colours for drawing; an image export swaps in the chosen theme's while it draws.
   let paint = css;
   let yLabel = versions[0]?.axis ?? (el.dataset.type === "xrayabs" ? "Intensity" : "Counts");
@@ -459,8 +520,6 @@ async function main() {
     },
   };
 
-  const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-  const plain = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
   const tickFont = `12px ${family}`;
   // Fit the y axis to its widest tick label so labels never run into the axis title.
   const ySize = (u, values, axisIdx, cycleNum) => {
@@ -556,8 +615,6 @@ async function main() {
   // so zooming scales both alike. Dragging the top half of its axis moves its maximum, the bottom half its minimum;
   // double-click resets it.
   let yRange = null;
-  // Set by a box zoom; the y range function returns it, because uPlot only runs that function when y is not set directly.
-  let zoomY = null;
   const tf = (v) => (log() ? Math.log10(v) : v);
   const inv = (v) => (log() ? 10 ** v : v);
   const autoRange = (lo, hi) => (log() ? uPlot.rangeLog(lo, hi, 10, false) : uPlot.rangeNum(lo, hi, 0.1, true));
@@ -614,60 +671,12 @@ async function main() {
       ready: (u) => u.root.querySelectorAll(".u-legend .u-series").forEach((row, k) => u.series[k + 1].isFit && (row.style.display = "none")),
     },
   };
-  // Drag a box to zoom to it. Setting x re-ranges y, and the compared scales after it.
-  const boxZoom = {
-    hooks: {
-      setSelect: (u) => {
-        const { left, top, width, height } = u.select;
-        if (!width || !height) return;
-        zoomY = [u.posToVal(top + height, "y"), u.posToVal(top, "y")];
-        u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
-        u.setScale("x", { min: u.posToVal(left, "x"), max: u.posToVal(left + width, "x") });
-      },
-    },
-  };
-  // The values at the cursor go in a tooltip; the legend only names the series.
-  const sig = new Intl.NumberFormat("en", { maximumSignificantDigits: 5 });
-  // Compared spectra rarely share energies (uPlot.join leaves gaps), so interpolate each one at x between its own
-  // nearest points; null outside its data.
-  const valueAt = (xs, ys, i, x) => {
-    let [l, r] = [i, i];
-    while (l >= 0 && (ys[l] == null || xs[l] > x)) l--;
-    while (r < xs.length && (ys[r] == null || xs[r] < x)) r++;
-    if (l < 0 || r >= xs.length) return null;
-    return l === r ? ys[l] : ys[l] + ((ys[r] - ys[l]) * (x - xs[l])) / (xs[r] - xs[l]);
-  };
-  const tooltip = {
-    hooks: {
-      init: (u) => u.over.append(Object.assign(document.createElement("div"), { className: "plot-tip", hidden: true })),
-      setCursor: (u) => {
-        const tip = u.over.querySelector(".plot-tip");
-        const i = u.cursor.idx;
-        tip.hidden = i == null;
-        if (i == null) return;
-        const x = u.posToVal(u.cursor.left, "x");
-        const head = document.createElement("b");
-        head.textContent = `${x.toFixed(2)} eV`;
-        const rows = u.series.slice(1).flatMap((s, k) => {
-          const v = valueAt(u.data[0], u.data[k + 1], i, x);
-          if (v == null || !s.show) return [];
-          const name = document.createElement("span");
-          const mark = document.createElement("i");
-          mark.style.borderColor = s._stroke ?? s.stroke;
-          name.append(mark, s.label);
-          const value = document.createElement("span");
-          value.textContent = sig.format(v);
-          return [name, value];
-        });
-        tip.replaceChildren(head, ...rows);
-        const gap = 14;
-        const [w, h] = [tip.offsetWidth, tip.offsetHeight];
-        const left = u.cursor.left + gap + w > u.over.clientWidth ? u.cursor.left - gap - w : u.cursor.left + gap;
-        tip.style.left = `${Math.max(0, left)}px`;
-        tip.style.top = `${Math.min(Math.max(0, u.cursor.top - h / 2), u.over.clientHeight - h)}px`;
-      },
-    },
-  };
+  // Reset returns to the main spectrum's range, not that of compared spectra.
+  let tools = null;
+  const zoom = boxZoom(
+    () => tools?.update(),
+    () => [data[0][0], data[0].at(-1)],
+  );
   // Mark the background fit window as a capped range along the bottom of the plot; shade it only while its slider is dragged.
   let dragging = false;
   const windowPlugin = {
@@ -710,12 +719,9 @@ async function main() {
       },
     },
   };
-  const format = (ys) => {
-    const big = Math.max(...ys.map(Math.abs)) >= 1e5;
-    // Log axes put a tick at every multiple in each decade; label only 1, 2 and 5 of them.
-    const labelled = (v) => !log() || [1, 2, 5].includes(Math.round(v / 10 ** Math.floor(Math.log10(v))));
-    return (u, splits) => splits.map((v) => (!labelled(v) ? "" : big ? compact.format(v) : plain.format(v)));
-  };
+  // Log axes put a tick at every multiple in each decade; label only 1, 2 and 5 of them.
+  const labelled = (v) => !log() || [1, 2, 5].includes(Math.round(v / 10 ** Math.floor(Math.log10(v))));
+  const values = (u, splits) => tickLabels(splits).map((t, i) => (labelled(splits[i]) ? t : ""));
 
   const opts = () => {
     const dual = compares.length > 0 && separate();
@@ -726,7 +732,7 @@ async function main() {
     scales: {
       x: { time: false },
       // The main scale is listed first so it is ranged before the compared ones, which follow it.
-      y: { ...distr, range: (u, lo, hi) => (yRange = zoomY ?? autoRange(lo, hi)) },
+      y: { ...distr, range: (u, lo, hi) => (yRange = zoom.y() ?? autoRange(lo, hi)) },
       ...Object.fromEntries(
         compares.map((c, i) => [`c${i}`, { ...distr, range: (u, lo, hi) => (c.map && yRange ? mapped(c) : autoRange(lo, hi)) }]),
       ),
@@ -738,10 +744,10 @@ async function main() {
         ...(dual ? { stroke: paint("--plot") } : {}),
         label: axisName(),
         size: ySize,
-        values: format(view.y),
+        values,
       },
       ...(dual
-        ? compares.map((c, i) => ({ ...axis(), scale: scaleOf(i), side: 1, stroke: colour(i), grid: { show: false }, size: ySize, label: compareName(c), values: format(view.compares[i]) }))
+        ? compares.map((c, i) => ({ ...axis(), scale: scaleOf(i), side: 1, stroke: colour(i), grid: { show: false }, size: ySize, label: compareName(c), values }))
         : []),
     ],
     series: [
@@ -754,17 +760,8 @@ async function main() {
       ]),
     ],
     legend: { show: compares.length > 0, live: false },
-    cursor: {
-      drag: { x: true, y: true, setScale: false },
-      points: { show: false },
-      bind: {
-        dblclick: (u, targ, handler) => (e) => {
-          zoomY = null;
-          return handler(e);
-        },
-      },
-    },
-    plugins: [windowPlugin, edgePlugin, peakPlugin, axisDrag, tooltip, boxZoom, legendSpectra],
+    cursor: { points: { show: false } },
+    plugins: [windowPlugin, edgePlugin, peakPlugin, axisDrag, tooltip, zoom, legendSpectra],
     };
   };
 
@@ -797,7 +794,7 @@ async function main() {
   new ResizeObserver(() => plot.setSize({ width: el.clientWidth, height: opts().height })).observe(el);
   // Canvas colours are resolved once, so rebuild when the scheme changes.
   const rebuild = (keepZoom) => {
-    if (keepZoom !== true) zoomY = null;
+    if (keepZoom !== true) zoom.clearY();
     const { min, max } = plot.scales.x;
     compute();
     plot.destroy();
@@ -858,7 +855,7 @@ async function main() {
     control?.addEventListener("input", () => {
       // The data or the axis type changed, so the compared axes' maps to the main one no longer hold.
       compares.forEach((c) => (c.map = null));
-      zoomY = null;
+      zoom.clearY();
       rebuild(true);
     });
   }
@@ -1290,6 +1287,7 @@ async function main() {
     try {
       data = await load(v.src);
       yLabel = v.axis;
+      current = v;
       rebuild();
     } catch {
       picker.setCustomValidity("This version could not be read for plotting.");
@@ -1466,20 +1464,41 @@ ${parts.join("\n")}
   };
   for (const radio of document.querySelectorAll("[name=export-format], [name=export-theme]")) radio.addEventListener("change", syncExport);
   syncExport();
-  copyButton.addEventListener("click", async () => {
+  async function copyImage() {
     const type = choice("export-format") === "svg" ? "image/svg+xml" : "image/png";
     try {
       // Safari allows a clipboard write only if it starts in the click, so the image goes in as a promise.
       await navigator.clipboard.write([new ClipboardItem({ [type]: render() })]);
-      showCopyResult(exportStatus, true, "Image copied. Paste it into your document or slides.");
+      return true;
     } catch {
-      showCopyResult(exportStatus, false, "Your browser did not allow the copy. Save the image instead.");
+      return false;
     }
+  }
+  copyButton.addEventListener("click", async () => {
+    const ok = await copyImage();
+    showCopyResult(exportStatus, ok, ok ? "Image copied. Paste it into your document or slides." : "Your browser did not allow the copy. Save the image instead.");
   });
   document.getElementById("export-save").addEventListener("click", async () => {
     give(await render(), choice("export-format"));
     document.getElementById("save-plot").hidePopover();
   });
+
+  tools = addPlotTools(
+    el,
+    [
+      { id: "reset", label: "Reset zoom", enabled: () => zoom.zoomed(plot), run: () => zoom.reset(plot) },
+      {
+        id: "copy-image",
+        label: "Copy image",
+        menuOnly: true,
+        enabled: canCopy,
+        run: async () => ((await copyImage()) ? "Image copied." : "Your browser did not allow the copy. Use Export instead."),
+      },
+      { id: "data", label: "Copy or download data…", menuOnly: true, run: openDownload },
+      copyEnergy,
+    ],
+    () => plot,
+  );
 }
 
 /** File metadata as a flat table of dotted paths, fetched the first time it is opened. */

@@ -1,8 +1,9 @@
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { loadBundle } from "../src/api/format";
 import { valuesFromBundle } from "../src/submit/edit";
 import { parseForm } from "../src/submit/form";
+import { createSpectrum } from "../src/submit/store";
 import { sessionFor } from "./helpers/session";
 
 const SITE = "https://eelsdb.eu";
@@ -69,5 +70,35 @@ describe("editing a spectrum", () => {
     expect((await get(`/spectra/${SLUG}/edit/`, other)).status).toBe(404);
     const mod = await sessionFor({ id: 6200003, display_name: "Mod", role: "moderator" });
     expect((await get(`/spectra/${SLUG}/edit/`, mod)).status).toBe(200);
+  });
+});
+
+describe("switching between EELS and X-ray absorption", () => {
+  afterAll(async () => {
+    const owned = "SELECT id FROM spectra WHERE owner_id = 9910060";
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM history WHERE user_id = 9910060 OR spectrum_id IN (${owned})`),
+      env.DB.prepare("DELETE FROM submissions WHERE submitted_by = 9910060"),
+      env.DB.prepare("DELETE FROM spectra WHERE owner_id = 9910060"),
+      env.DB.prepare("DELETE FROM users WHERE id = 9910060"),
+    ]);
+  });
+
+  it("makes the technique follow the type and drops EELS-only values", async () => {
+    const owner = { id: 9910060, display_name: "Draft Switcher", slug: null, licence: null };
+    const cookie = await sessionFor(owner, { email: true });
+    const eels = { title: "Switched draft", type: "coreloss", formula: "C", beam_energy_choice: "200", convergence: "20", collection: "30", dispersion_ev: "0.5", thickness_t_lambda: "0.3" };
+    const { id, slug } = await createSpectrum(env.DB, parseForm(eels).form, owner, "draft");
+    expect(await get(`/spectra/${slug}/edit/`, cookie).then((r) => r.text())).toMatch(/name="technique" value="eels"[^>]*checked/);
+
+    const res = await postForm(`/spectra/${slug}/edit/`, cookie, { ...eels, type: "xrayabs", agreement: "1" });
+    expect(res.status).toBe(302);
+    expect(await env.DB.prepare("SELECT technique, completeness FROM spectra WHERE id = ?").bind(id).first()).toEqual({ technique: "xas", completeness: null });
+    expect(await env.DB.prepare("SELECT beam_energy_kv, dispersion_ev FROM eels_acquisition WHERE spectrum_id = ?").bind(id).first()).toEqual({ beam_energy_kv: null, dispersion_ev: null });
+    expect(await env.DB.prepare("SELECT thickness_t_lambda FROM treatment WHERE spectrum_id = ?").bind(id).first("thickness_t_lambda")).toBeNull();
+    expect(await get(`/spectra/${slug}/edit/`, cookie).then((r) => r.text())).toMatch(/name="technique" value="xas"[^>]*checked/);
+
+    await postForm(`/spectra/${slug}/edit/`, cookie, { ...eels, type: "lowloss" });
+    expect(await env.DB.prepare("SELECT technique FROM spectra WHERE id = ?").bind(id).first("technique")).toBe("eels");
   });
 });

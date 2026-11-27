@@ -163,7 +163,7 @@ export async function homePage(c: Context<AppEnv>) {
     >
       <section class="intro">
         <h1 class="hero-logo">{raw(HERO_LOGO_SVG)}</h1>
-        <p class="lede">Reference spectra for electron energy-loss and X-ray absorption spectroscopy, shared by microscopists.</p>
+        <p class="lede">Reference spectra for electron energy-loss and X-ray absorption spectroscopy, shared by spectroscopists, microscopists and spectromicroscopists.</p>
         <div class="intro-links">
           <a class="button" href="/spectra/">Browse all spectra {ARROW}</a>
           <a class="button secondary" href="/submit-data/">Share your spectra {ARROW}</a>

@@ -63,12 +63,14 @@ export async function textStatements(db: D1Database, id: number, form: ParsedFor
   return out;
 }
 
+const technique = (type: string) => (type === "xrayabs" ? "xas" : "eels");
+
 /** Statements that rewrite the specimen and measurement rows: elements, edges, acquisition, treatment. */
 export function coreStatements(db: D1Database, id: number, form: ParsedForm) {
   const out = [
     db.prepare(
-      "UPDATE spectra SET type = ?, phase = ?, intensity_units = ?, formula = ?, completeness = ?, legacy_v1 = NULL, updated_at = datetime('now') WHERE id = ?",
-    ).bind(form.spectrum.type, form.spectrum.phase, form.spectrum.intensity_units, form.spectrum.formula,
+      "UPDATE spectra SET type = ?, technique = ?, phase = ?, intensity_units = ?, formula = ?, completeness = ?, legacy_v1 = NULL, updated_at = datetime('now') WHERE id = ?",
+    ).bind(form.spectrum.type, technique(form.spectrum.type), form.spectrum.phase, form.spectrum.intensity_units, form.spectrum.formula,
       completeness(form.spectrum.type, form.acquisition), id),
     ...["spectrum_elements", "spectrum_edges", "eels_acquisition", "xas_acquisition", "treatment"].map((t) =>
       db.prepare(`DELETE FROM ${t} WHERE spectrum_id = ?`).bind(id),
@@ -111,7 +113,7 @@ export async function createSpectrum(
     slug,
     status,
     ...form.spectrum,
-    technique: form.spectrum.type === "xrayabs" ? "xas" : "eels",
+    technique: technique(form.spectrum.type),
     owner_id: owner.id,
     author_display: owner.display_name,
     author_slug: authorSlugValue,

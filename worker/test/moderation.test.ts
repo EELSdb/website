@@ -102,10 +102,27 @@ describe("review", () => {
     ]);
     const html = await (await page(`/spectra/${slug}/`)).text();
     expect(html).toMatch(/<select id="plot-version">.*Oscillator strength.*Smoothed/s);
-    expect(html).toContain("Other versions");
+    expect(html).not.toContain("Other versions");
+    expect(html.match(/name="download-version" value="[^"]*"/g)).toEqual([
+      'name="download-version" value=""',
+      'name="download-version" value="os"',
+      'name="download-version" value="smoothed"',
+    ]);
     expect(html).toContain("Metadata from the file");
     const os = v2.files.find((f: any) => f.variant === "os");
     expect(await (await exports.default.fetch(os.url)).text()).toBe(MSA);
+
+    const csv = await page(`/spectra/${slug}/download/csv?version=os`);
+    expect(csv.status).toBe(200);
+    expect((await csv.text()).split("\n")[0]).toBe("energy_ev,oscillator_strength");
+    expect(csv.headers.get("content-disposition")).toContain(`filename="${slug}-os.csv"`);
+    expect((await page(`/spectra/${slug}/download/csv?version=nope`)).status).toBe(404);
+    expect((await page(`/spectra/${slug}/download/hspy?version=os`)).status).toBe(404);
+    expect(html).toContain("data-versioned");
+    // Text inside, so only the file name keeps it from being converted.
+    await env.FILES.put(`test/${spectrumId}/no-raw.dm4`, MSA);
+    await env.DB.prepare("INSERT INTO files (spectrum_id, role, variant, r2_key, filename) VALUES (?, 'variant', 'raw', ?, 'no-raw.dm4')").bind(spectrumId, `test/${spectrumId}/no-raw.dm4`).run();
+    expect((await page(`/spectra/${slug}/download/csv?version=raw`)).status).toBe(404);
   });
 
   it("uses the admin pages to request changes, reject and apply edits", async () => {

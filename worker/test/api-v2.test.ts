@@ -8,6 +8,11 @@ const get = (path: string) => exports.default.fetch(`https://api.eelsdb.eu/v2${p
 const json = async (path: string) => (await get(path)).json<any>();
 
 describe("API v2", () => {
+  it("finds a formula typed in the search box, exact matches first", async () => {
+    const page = await json("/spectra?q=NO&per_page=5");
+    expect(page.results.slice(0, 2).map((s: any) => s.formula)).toEqual(["NO", "NO"]);
+  });
+
   it("lists with a total and paging links", async () => {
     const page = await json("/spectra?per_page=100");
     expect(page.total).toBe(956);

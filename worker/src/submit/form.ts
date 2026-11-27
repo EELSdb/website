@@ -86,6 +86,15 @@ export type ParsedForm = {
 const TYPES = ["coreloss", "lowloss", "zeroloss", "xrayabs"];
 const EDGE = /^([A-Z][a-z]?)[_ ]((?:K|L1|L2,3|L2|L3|M1|M2,3|M4,5|M|N2,3|N4,5|N6,7|O2,3|O4,5))$/;
 
+// Keep in step with SHELLS in public/submit.js.
+const SHELLS: Record<string, string> = { "1s": "K", "2s": "L1", "2p": "L2,3", "2p1/2": "L2", "2p3/2": "L3", "3s": "M1", "3p": "M2,3", "3d": "M4,5" };
+/** "C 1s", "C1s" and "C_1s" (XAS shell names) become "C_K"; anything else is returned unchanged. */
+export const normaliseEdge = (raw: string): string => {
+  const m = raw.trim().match(/^([A-Z][a-z]?)[_ ]?(\d[spd](?:[13]\/2)?)$/);
+  return m && SHELLS[m[2]] ? `${m[1]}_${SHELLS[m[2]]}` : raw;
+};
+const EDGE_SEPARATOR = /[;\n]+|,\s+/;
+
 const text = (body: Body, key: string, max = 2000): string | null => {
   const v = body[key];
   const s = typeof v === "string" ? v.trim() : "";
@@ -140,16 +149,19 @@ export function parseForm(body: Body): { form: ParsedForm; errors: Record<string
   if (badElements.length) errors.elements = `Not element symbols: ${badElements.join(", ")}.`;
 
   const edges: ParsedForm["edges"] = [];
-  for (const raw of (text(body, "edges") ?? "").split(/[;\n]+/).map((s) => s.trim()).filter(Boolean)) {
-    const m = raw.match(EDGE);
-    if (!m || !ELEMENTS.has(m[1])) errors.edges = `Edges look like "Fe_L2,3" or "O K", separated by semicolons. "${raw}" does not.`;
+  for (const raw of (text(body, "edges") ?? "").split(EDGE_SEPARATOR).map((s) => s.trim()).filter(Boolean)) {
+    const m = normaliseEdge(raw).match(EDGE);
+    if (!m || !ELEMENTS.has(m[1])) errors.edges = `Edges look like "Fe_L2,3", "O K" or "C 1s", separated by semicolons. "${raw}" does not.`;
     else edges.push({ element: m[1], edge: m[2] });
   }
 
+  // The form disables EELS-only fields for XAS, but scripts and stale edit forms still send them.
   const xas = type === "xrayabs";
-  const beam = measured("beam_energy", 0.1, 3000, "Beam energy", !xas);
-  const convergence = measured("convergence", 0, 1000, "Convergence semi-angle", !xas);
-  const collection = measured("collection", 0, 1000, "Collection semi-angle", !xas);
+  const eels = <T>(value: () => T) => (xas ? null : value());
+  const unknown: Measured = { value: null, source: "unknown", uncertainty: null };
+  const beam = eels(() => measured("beam_energy", 0.1, 3000, "Beam energy", true)) ?? unknown;
+  const convergence = eels(() => measured("convergence", 0, 1000, "Convergence semi-angle", true)) ?? unknown;
+  const collection = eels(() => measured("collection", 0, 1000, "Collection semi-angle", true)) ?? unknown;
 
   const otherUrls: ParsedForm["otherUrls"] = [];
   for (const line of (text(body, "other_urls", 4000) ?? "").split("\n").map((l) => l.trim()).filter(Boolean)) {
@@ -221,12 +233,12 @@ export function parseForm(body: Body): { form: ParsedForm; errors: Record<string
         collection_source: collection.source,
         collection_uncertainty: collection.uncertainty,
         resolution_ev: num("resolution_ev", 0, 100, "Resolution"),
-        monochromated: yesNo("monochromated"),
-        probe_size_nm2: num("probe_size_nm2", 0, 1e9, "Probe size"),
+        monochromated: eels(() => yesNo("monochromated")),
+        probe_size_nm2: eels(() => num("probe_size_nm2", 0, 1e9, "Probe size")),
         beam_current: text(body, "beam_current", 50),
         integration_time_s: num("integration_time_s", 0, 1e6, "Integration time"),
         readouts: num("readouts", 0, 1e9, "Number of readouts"),
-        dispersion_ev: num("dispersion_ev", 0, 100, "Dispersion"),
+        dispersion_ev: eels(() => num("dispersion_ev", 0, 100, "Dispersion")),
         instrument_profile_id: iid || null,
         instrument_profile_version: iid ? iversion || null : null,
       },
@@ -249,14 +261,14 @@ export function parseForm(body: Body): { form: ParsedForm; errors: Record<string
         dark_current: yesNo("dark_current"),
         gain_variation: yesNo("gain_variation"),
         calibration: text(body, "calibration", 200),
-        thickness_t_lambda: num("thickness_t_lambda", 0, 20, "Thickness"),
-        thickness_source: text(body, "thickness_t_lambda") ? "user" : null,
-        deconv_fourier_log: deconv("deconv_fourier_log"),
-        deconv_fourier_ratio: deconv("deconv_fourier_ratio"),
-        deconv_stephens: deconv("deconv_stephens"),
-        deconv_richardson_lucy: deconv("deconv_richardson_lucy"),
-        deconv_maximum_entropy: deconv("deconv_maximum_entropy"),
-        deconv_other: text(body, "deconv_other", 200),
+        thickness_t_lambda: eels(() => num("thickness_t_lambda", 0, 20, "Thickness")),
+        thickness_source: eels(() => (text(body, "thickness_t_lambda") ? "user" : null)),
+        deconv_fourier_log: eels(() => deconv("deconv_fourier_log")),
+        deconv_fourier_ratio: eels(() => deconv("deconv_fourier_ratio")),
+        deconv_stephens: eels(() => deconv("deconv_stephens")),
+        deconv_richardson_lucy: eels(() => deconv("deconv_richardson_lucy")),
+        deconv_maximum_entropy: eels(() => deconv("deconv_maximum_entropy")),
+        deconv_other: eels(() => text(body, "deconv_other", 200)),
       },
       reference: {
         doi,

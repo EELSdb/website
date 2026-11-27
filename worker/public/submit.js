@@ -3,6 +3,7 @@
 // Without this script the page is one long form that posts normally, and moderators re-check every file.
 
 import { esc, exactElement, picker as chipPicker, rankElement } from "./picker.js";
+import { addPlotTools, boxZoom, copyEnergy, MIN_DRAG, tickLabels, tooltip } from "./plot-tools.js";
 import { RSCIIO, loadReader } from "./pyreader.js";
 
 const TIMEOUT_MS = 90_000;
@@ -378,8 +379,9 @@ for (const group of $$("[data-suggest]")) {
 
 const sections = $$("section.step", form);
 const navItems = new Map($$(".steps li").map((li) => [li.dataset.step, li]));
+const technique = () => form.querySelector('input[name="technique"]:checked')?.value;
 const isXas = () => field("type").value === "xrayabs";
-const visible = () => sections.filter((s) => s.dataset.step !== "xas" || isXas());
+const visible = () => sections.filter((s) => s.dataset.step === "technique" || (technique() && (s.dataset.step !== "xas" || isXas())));
 let current = null;
 const touched = new Set();
 form.addEventListener("input", (e) => {
@@ -392,10 +394,22 @@ field("agreement")?.addEventListener("change", syncSubmit);
 function syncXas() {
   $("#step-xas").hidden = !isXas();
   navItems.get("xas").hidden = !isXas();
-  form.classList.toggle("is-xas", isXas());
-  for (const n of $$("[data-eels-required]", form)) n.setAttribute("aria-required", String(!isXas()));
+  for (const set of $$(".eels-only", form)) set.disabled = isXas();
+  const type = field("type");
+  type.closest(".field").hidden = technique() === "xas";
+  for (const option of type.options) if (option.value === "xrayabs") option.hidden = option.disabled = technique() === "eels";
+  for (const f of files) paintCard(f);
 }
 field("type").addEventListener("change", syncXas);
+for (const radio of $$('input[name="technique"]', form)) {
+  radio.addEventListener("change", () => {
+    const type = field("type");
+    if (radio.value === "xas") type.value = "xrayabs";
+    else if (type.value === "xrayabs") type.value = "";
+    type.dispatchEvent(new Event("change"));
+    paintNav();
+  });
+}
 
 function paintNav() {
   const order = visible().map((s) => s.dataset.step);
@@ -579,12 +593,27 @@ function paintCard(f) {
   select.disabled = !!f.rejected || f.state === "reading";
   $(".file-status", f.card).textContent = f.status;
   const leftOut = f.role === "unused" && f.result?.points !== undefined && !f.chosen;
-  f.card.toggleAttribute("data-warn", leftOut);
   $(".unused-note", f.card).hidden = !leftOut;
   const other = f.role === "other";
   $(".other-note", f.card).hidden = !other;
   const tooMany = other && others().indexOf(f) >= OTHER_SLOTS.length;
   $(".other-limit", f.card).hidden = !tooMany;
+  const clash = f === mainFile() ? techniqueClash(f) : null;
+  f.card.toggleAttribute("data-warn", leftOut || !!clash);
+  const note = $(".technique-note", f.card);
+  note.hidden = !clash;
+  note.textContent = clash ?? "";
+}
+
+// Only XAS headers and electron-microscope files say which technique they are; plain columns could be either.
+function techniqueClash(f) {
+  const r = f.result;
+  if (r?.points === undefined) return null;
+  const xasFile = guessType(f) === "xrayabs";
+  const eelsFile = !xasFile && (["dm3", "dm4", "emd"].includes(ext(f.file)) || r.meta?.beam_energy_kv > 0);
+  if (technique() === "eels" && xasFile) return "This file looks like X-ray absorption, but you chose EELS.";
+  if (technique() === "xas" && eelsFile) return "This file looks like EELS, but you chose X-ray absorption.";
+  return null;
 }
 
 let cards = 0;
@@ -630,6 +659,7 @@ function buildCard(f) {
       el("p", { className: "hint", textContent: "What this spectrum shows, for example \"same area after 60 s of beam exposure\"." }),
       el("p", { className: "error other-limit", hidden: true, textContent: `At most ${OTHER_SLOTS.length} other spectra per submission: leave this one out or send it separately.` }),
     ),
+    el("p", { className: "hint technique-note", hidden: true }),
     el(
       "p",
       { className: "hint unused-note", hidden: true },
@@ -782,7 +812,7 @@ async function runChecks(f, kind) {
   const path = `/tmp/${files.indexOf(f)}-${f.file.name.replace(/[^\w.\-]+/g, "_")}`;
   f.path = path;
   py.FS.writeFile(path, new Uint8Array(await f.file.arrayBuffer()));
-  const edges = field("edges").value.split(/[;\n]+/).map((s) => s.trim()).filter(Boolean);
+  const edges = field("edges").value.split(EDGE_SEPARATOR).map((s) => normaliseEdge(s.trim())).filter(Boolean);
   const elements = elementList();
   const thickness = parseFloat(field("thickness_t_lambda").value) || null;
   const run = py.globals.get("run");
@@ -831,7 +861,8 @@ function applyResult(f) {
   prefill("convergence", r.meta.convergence_mrad, source);
   prefill("collection", r.meta.collection_mrad, source);
   if (f !== mainFile()) return;
-  if (r.points !== undefined && !field("type").value) {
+  // The submitter chose the technique; a file that looks like the other one gets a note on its card instead.
+  if (r.points !== undefined && !field("type").value && guessType(f) !== "xrayabs") {
     field("type").value = guessType(f);
     markFilled("type");
     syncXas();
@@ -873,7 +904,6 @@ const css = (n) => {
   return getComputedStyle(probe).color;
 };
 
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 // Wide plots squash the fine structure, so height follows width up to a cap.
 const plotHeight = (width) => Math.round(Math.min(460, Math.max(200, width / 2.4)));
 const resized = new ResizeObserver((entries) => {
@@ -890,8 +920,8 @@ function drawPlot(node, x, y, old, extra = {}) {
       width,
       height: plotHeight(width),
       scales: { x: { time: false } },
-      axes: [{ ...axis, label: "Energy (eV)" }, { ...axis, size: 56, values: (u, vals) => vals.map(compact.format) }],
-      series: [{}, { stroke: css("--plot"), width: 1.25, points: { show: false } }],
+      axes: [{ ...axis, label: "Energy (eV)" }, { ...axis, size: 56, values: (u, vals) => tickLabels(vals) }],
+      series: [{}, { label: "Intensity", stroke: css("--plot"), width: 1.25, points: { show: false } }],
       legend: { show: false },
       cursor: { show: false },
       ...extra,
@@ -914,6 +944,14 @@ const menu = $("#edge-menu");
 const edgeStatus = $("#edge-status");
 // Keep in step with EDGE in src/submit/form.ts.
 const EDGE = /^([A-Z][a-z]?)[_ ]((?:K|L1|L2,3|L2|L3|M1|M2,3|M4,5|M|N2,3|N4,5|N6,7|O2,3|O4,5))$/;
+// Keep in step with SHELLS and normaliseEdge in src/submit/form.ts.
+const SHELLS = { "1s": "K", "2s": "L1", "2p": "L2,3", "2p1/2": "L2", "2p3/2": "L3", "3s": "M1", "3p": "M2,3", "3d": "M4,5" };
+/** "C 1s", "C1s" and "C_1s" (XAS shell names) become "C_K"; anything else is returned unchanged. */
+const normaliseEdge = (raw) => {
+  const m = raw.trim().match(/^([A-Z][a-z]?)[_ ]?(\d[spd](?:[13]\/2)?)$/);
+  return m && SHELLS[m[2]] ? `${m[1]}_${SHELLS[m[2]]}` : raw;
+};
+const EDGE_SEPARATOR = /[;\n]+|,\s+/;
 const edgeKey = (c) => `${c.element}_${c.edge}`;
 const edgeName = (c) => `${c.element} ${c.edge}`;
 /** "Fe L2,3" with the subshells as a subscript, as edges are set everywhere else. */
@@ -959,9 +997,9 @@ function onset({ element, edge }) {
   return energies.length ? Math.min(...energies) : null;
 }
 
-const fieldEntries = () => field("edges").value.split(/[;\n]+/).map((s) => s.trim()).filter(Boolean);
+const fieldEntries = () => field("edges").value.split(EDGE_SEPARATOR).map((s) => s.trim()).filter(Boolean);
 const entryEdge = (s) => {
-  const m = s.match(EDGE);
+  const m = normaliseEdge(s).match(EDGE);
   return m ? { element: m[1], edge: m[2] } : null;
 };
 const fieldEdges = () => fieldEntries().map(entryEdge).filter(Boolean);
@@ -1008,6 +1046,17 @@ function placePanel() {
   panel.hidden = !shown.file || !!card;
 }
 
+let dragged = false;
+const zoom = boxZoom(() => tools.update());
+const tools = addPlotTools(
+  panelPlot,
+  [
+    { id: "reset", label: "Reset zoom", enabled: () => !!shown.plot && zoom.zoomed(shown.plot), run: () => zoom.reset(shown.plot) },
+    copyEnergy,
+  ],
+  () => shown.plot,
+);
+
 function updatePanel() {
   const f = panelFile();
   if (f === shown.file) return placePanel();
@@ -1019,11 +1068,20 @@ function updatePanel() {
   placePanel();
   if (!f) return;
   $(".panel-name", panel).textContent = f.current ? `${f.file.name} (current file)` : f.file.name;
+  zoom.clearY();
   shown.plot = drawPlot(panelPlot, f.result.x, f.result.y, null, {
-    cursor: { y: false, points: { show: false }, drag: { x: false, y: false } },
-    hooks: { draw: [paintEdges] },
+    scales: { x: { time: false }, y: { range: (u, lo, hi) => zoom.y() ?? uPlot.rangeNum(lo, hi, 0.1, true) } },
+    cursor: { points: { show: false } },
+    plugins: [tooltip, zoom],
+    hooks: {
+      draw: [paintEdges],
+      // The click that ends a drag must not add an edge. uPlot runs these hooks before boxZoom's, which clears the selection.
+      setSelect: [(u) => (dragged = Math.max(u.select.width, u.select.height) >= MIN_DRAG)],
+    },
   });
   shown.plot.over.append(el("div", { className: "edge-layer" }));
+  shown.plot.over.addEventListener("mousedown", () => (dragged = false), true);
+  tools.update();
   shown.plot.over.addEventListener("click", plotClick);
   detectEdges(f);
 }
@@ -1201,6 +1259,7 @@ async function edgeMenu(m, opener) {
 }
 
 async function plotClick(e) {
+  if (dragged) return;
   const u = shown.plot;
   const x = e.clientX - u.over.getBoundingClientRect().left;
   const energy = u.posToVal(x, "x");
@@ -1265,10 +1324,15 @@ function review() {
   group("files", "Files", [...(current ? [["Spectrum file", `${current.file.name} (current file)`]] : []), ...used.map((f) => [ROLES[f.role], f.role === "other" ? `${f.file.name}: ${f.note?.trim()}` : f.file.name])]);
   for (const s of visible()) {
     const id = s.dataset.step;
-    if (id === "files" || id === "review") continue;
+    if (["technique", "files", "review"].includes(id)) continue;
     const rows = [];
     for (const node of $$(".field", s)) {
-      const label = $(":scope > label, :scope > legend", node)?.textContent.trim();
+      if (node.closest(".eels-only:disabled")) continue;
+      const head = $(":scope > label, :scope > legend", node)?.cloneNode(true);
+      if (!head) continue;
+      const marks = $$(".req", head);
+      for (const mark of marks) mark.remove();
+      const label = head.textContent.trim() + (marks.length ? "*" : "");
       const value = describe(node);
       if (label && value) rows.push([label, value]);
     }
@@ -1364,7 +1428,7 @@ form.addEventListener("submit", async (e) => {
 syncXas();
 syncInputs();
 const withError = $(".has-error", form)?.closest("section.step");
-go(withError?.dataset.step ?? "files", { focus: false });
+go(withError?.dataset.step ?? (technique() ? "files" : "technique"), { focus: false });
 
 // Editing: read the spectrum's current file too, for the side panel only. It is never uploaded again or used to fill fields.
 if (editing && form.dataset.currentFile) {
