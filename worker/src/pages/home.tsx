@@ -254,8 +254,8 @@ export async function homePage(c: Context<AppEnv>) {
 
       <section class="people">
         <div>
-          <h2>Shared by microscopists</h2>
-          <p>{total} spectra from {contributors} microscopists, shared since {since}.</p>
+          <h2>Shared by researchers</h2>
+          <p>{total} spectra from {contributors} contributors, shared since {since}.</p>
           <a class="button" href="/submit-data/">Share a spectrum</a>
         </div>
         <div>

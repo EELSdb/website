@@ -30,7 +30,7 @@ In Larch, `read_xdi` loads the file: `g = read_xdi("graphite.xdi")`, with the ab
 EELSdb makes the MSA, CSV, JSON and XDI files from the stored data when you download them, so every spectrum has them, whatever format it was uploaded in.
 Their addresses do not change, so you can use them in scripts: for example `https://eelsdb.eu/spectra/graphite/download/csv`.
 The HyperSpy file has an address of the same form: `https://eelsdb.eu/spectra/graphite/download/hspy`.
-If a spectrum has processed versions, such as oscillator strength, the download window lists them. The version on the plot is checked. Check more versions to download one file for each. The MSA, CSV, JSON and XDI addresses of a version end in `?version=` and the version's code, for example `?version=os`. The HyperSpy and original files are always of the main spectrum.
+If a spectrum has processed versions, such as oscillator strength, the download window lists them. The version on the plot is checked. Check more versions to download one file for each. The MSA, CSV, JSON and XDI addresses of a version end in `?version=` and the version's code, for example `?version=os`. The HyperSpy file holds only the main spectrum, so to download it, check only the main spectrum. The original file is the upload as it is.
 
 ## Download everything
 

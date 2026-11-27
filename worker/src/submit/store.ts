@@ -1,6 +1,7 @@
 import { mediaType } from "../files";
 import type { ParsedForm } from "./form";
 import { completeness, slugify } from "./form";
+import { loadBundle, type SpectrumBundle } from "../api/format";
 import { DEFAULT_LICENCE } from "../api/metadata";
 
 /** A slug not used by any spectrum: "bn", then "bn-2", "bn-3"… */
@@ -33,11 +34,13 @@ const insertRow = (db: D1Database, table: string, row: Record<string, unknown>) 
  * Links to other people's spectra are one-way; only the owner's own spectra link back.
  */
 export async function textStatements(db: D1Database, id: number, form: ParsedForm, ownerId: number | null) {
-  const related = form.associated.length
+  const slugs = form.associated.map((a) => a.slug);
+  const comments = new Map(form.associated.map((a) => [a.slug, a.comment]));
+  const related = slugs.length
     ? (
         await db
-          .prepare(`SELECT id, slug, owner_id FROM spectra WHERE status IN ('published', 'pending') AND id != ? AND slug IN (${form.associated.map(() => "?").join(",")})`)
-          .bind(id, ...form.associated)
+          .prepare(`SELECT id, slug, owner_id FROM spectra WHERE (status IN ('published', 'pending') OR (status = 'draft' AND owner_id = ?)) AND id != ? AND slug IN (${slugs.map(() => "?").join(",")})`)
+          .bind(ownerId, id, ...slugs)
           .all<{ id: number; slug: string; owner_id: number | null }>()
       ).results
     : [];
@@ -49,18 +52,32 @@ export async function textStatements(db: D1Database, id: number, form: ParsedFor
     ...form.keywords.map((keyword, position) => insertRow(db, "spectrum_keywords", { spectrum_id: id, keyword, position })),
     ...form.otherUrls.map((u, position) => insertRow(db, "spectrum_other_urls", { spectrum_id: id, ...u, position })),
     ...related.flatMap((r, position) => [
-      db.prepare("INSERT OR IGNORE INTO spectrum_links (spectrum_id, related_id, position) VALUES (?, ?, ?)").bind(id, r.id, position),
+      db.prepare("INSERT OR IGNORE INTO spectrum_links (spectrum_id, related_id, position, comment) VALUES (?, ?, ?, ?)").bind(id, r.id, position, comments.get(r.slug) ?? null),
       ...(own(r)
         ? [
             db.prepare(
-              "INSERT OR IGNORE INTO spectrum_links (spectrum_id, related_id, position) VALUES (?, ?, (SELECT COUNT(*) FROM spectrum_links WHERE spectrum_id = ?))",
-            ).bind(r.id, id, r.id),
+              "INSERT OR IGNORE INTO spectrum_links (spectrum_id, related_id, position, comment) VALUES (?, ?, (SELECT COUNT(*) FROM spectrum_links WHERE spectrum_id = ?), ?)",
+            ).bind(r.id, id, r.id, comments.get(r.slug) ?? null),
           ]
         : []),
     ]),
   ];
   if (Object.values(form.reference).some((v) => v)) out.push(insertRow(db, "reference", { spectrum_id: id, ...form.reference }));
   return out;
+}
+
+/**
+ * The bundle with the links its owner's edit form shows. `loadBundle` keeps only links to published spectra,
+ * so rewriting the links from it would drop those to the owner's pending spectra and drafts.
+ */
+export async function ownerBundle(db: D1Database, id: number) {
+  const b = await loadBundle(db, id);
+  if (!b) return null;
+  const { results } = await db.prepare(
+    `SELECT r.id, r.title, r.slug, r.type, r.accession, l.comment FROM spectrum_links l JOIN spectra r ON r.id = l.related_id
+     WHERE l.spectrum_id = ? AND (r.status = 'published' OR (r.status IN ('pending', 'draft') AND r.owner_id = ?)) ORDER BY l.position`,
+  ).bind(id, b.spectrum.owner_id ?? null).all<SpectrumBundle["links"][number]>();
+  return { ...b, links: results };
 }
 
 const technique = (type: string) => (type === "xrayabs" ? "xas" : "eels");

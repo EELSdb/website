@@ -1,9 +1,10 @@
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { checkUpload, normaliseEdge, parseForm, slugify } from "../src/submit/form";
 import submitJs from "../public/submit.js?raw";
 import { MAX_PER_HOUR, canonicalNames } from "../src/submit/index";
 import { sessionFor } from "./helpers/session";
+import { createSpectrum } from "../src/submit/store";
 
 const MSA = `#FORMAT      : EMSA/MAS Spectral Data File
 #NPOINTS     : 3
@@ -342,5 +343,135 @@ describe("submitting needs a confirmed email address", () => {
     await env.DB.prepare("UPDATE user_emails SET verified = 1 WHERE id = ?").bind(row).run();
     expect(await page(cookie)).toContain('id="submit-form"');
     expect((await postSubmit(cookie, formData(fields))).status).toBe(302);
+  });
+});
+
+describe("related spectra", () => {
+  const OWNER = 9910330;
+  const OTHER = 9910331;
+  const owner = { id: OWNER, display_name: "Related Owner", slug: null, licence: null };
+  const other = { id: OTHER, display_name: "Related Other", slug: null, licence: null };
+  const page = (path: string, cookie?: string) => exports.default.fetch(`https://eelsdb.eu${path}`, { headers: cookie ? { Cookie: cookie } : {} });
+  const make = (who: typeof owner, values: Record<string, string>, status: "draft" | "pending" = "draft") =>
+    createSpectrum(env.DB, parseForm({ ...fields, ...values }).form, who, status);
+  let cookie: string;
+
+  afterAll(async () => {
+    const owned = `SELECT id FROM spectra WHERE owner_id IN (${OWNER}, ${OTHER})`;
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM spectrum_links WHERE spectrum_id IN (${owned}) OR related_id IN (${owned})`),
+      env.DB.prepare(`DELETE FROM history WHERE spectrum_id IN (${owned})`),
+      env.DB.prepare(`DELETE FROM submissions WHERE spectrum_id IN (${owned})`),
+      env.DB.prepare(`DELETE FROM files WHERE spectrum_id IN (${owned})`),
+      env.DB.prepare(`DELETE FROM spectra WHERE owner_id IN (${OWNER}, ${OTHER})`),
+      env.DB.prepare(`DELETE FROM users WHERE id IN (${OWNER}, ${OTHER})`),
+    ]);
+  });
+
+  it("suggests the contributor's own draft with the same formula, not other people's", async () => {
+    cookie = await sessionFor({ id: OWNER, display_name: owner.display_name }, { email: true });
+    await sessionFor({ id: OTHER, display_name: other.display_name }, { email: true });
+    const own = await make(owner, { title: "Azobenzene film", formula: "C12H10N2" });
+    const others = await make(other, { title: "Azobenzene powder", formula: "C12H10N2" });
+    const othersPending = await make(other, { title: "Azobenzene crystal", formula: "C12H10N2" }, "pending");
+    const rejected = await make(owner, { title: "Azobenzene old", formula: "C12H10N2" }, "pending");
+    await env.DB.prepare("UPDATE spectra SET status = 'rejected' WHERE id = ?").bind(rejected.id).run();
+
+    const r = await (await page(`/submit-data/related.json?formula=C12H10N2`, cookie)).json<any[]>();
+    const slugs = r.map((x) => x.slug);
+    expect(slugs).toContain(own.slug);
+    expect(slugs).not.toContain(others.slug);
+    expect(slugs).not.toContain(othersPending.slug);
+    expect(slugs).not.toContain(rejected.slug);
+    expect(r.find((x) => x.slug === own.slug)).toMatchObject({ reason: "same formula", status: "draft", title: "Azobenzene film" });
+    expect(await (await page(`/submit-data/related.json?formula=C12H10N2`)).json()).toEqual([]);
+    expect((await (await page(`/submit-data/related.json?formula=C12H10N2&exclude=${own.slug}`, cookie)).json<any[]>()).map((x) => x.slug)).not.toContain(own.slug);
+  });
+
+  it("suggests by name, reference, author and edge; the first reason wins", async () => {
+    const edge = await make(owner, { title: "Iron oxide", formula: "Fe2O3", edges: "Fe_L2,3", ref_doi: "" });
+    const get = async (params: string) =>
+      Object.fromEntries((await (await page(`/submit-data/related.json?${params}`, cookie)).json<any[]>()).map((x) => [x.slug, x.reason]));
+
+    expect((await get("title=azobenzene%20FILM"))["azobenzene-film"]).toBe("same name");
+    expect((await get("doi=https://doi.org/10.1017/s1431927616000179"))["azobenzene-film"]).toBe("same reference");
+    expect((await get("edges=Fe%20L2,3"))[edge.slug]).toBe("same author and edge");
+    expect((await get("formula=C12H10N2&title=Azobenzene%20film"))["azobenzene-film"]).toBe("same name");
+    expect(Object.keys(await get("doi=10.1017/S1431927616000179")).length).toBeLessThanOrEqual(8);
+  });
+
+  it("stores a comment on a related-spectrum link and shows it", async () => {
+    const draft = await make(owner, { title: "Azobenzene reduced", formula: "C12H10N2" });
+    const res = await postSubmit(cookie, formData({
+      ...fields, title: "Azobenzene oxidised", formula: "C12H10N2",
+      associated: `graphite ${draft.slug}`, "associated_note_graphite": "reduced / oxidised", [`associated_note_${draft.slug}`]: "same film, reduced",
+    }));
+    const id = Number(new URL(res.headers.get("location")!, "https://x").searchParams.get("submitted"));
+    const slug = await env.DB.prepare("SELECT slug FROM spectra WHERE id = ?").bind(id).first<string>("slug");
+    const links = await env.DB.prepare("SELECT r.slug, l.comment FROM spectrum_links l JOIN spectra r ON r.id = l.related_id WHERE spectrum_id = ? ORDER BY r.slug").bind(id).all<any>();
+    expect(links.results).toEqual([{ slug: draft.slug, comment: "same film, reduced" }, { slug: "graphite", comment: "reduced / oxidised" }]);
+    expect(await env.DB.prepare("SELECT comment FROM spectrum_links WHERE spectrum_id = ? AND related_id = ?").bind(draft.id, id).first("comment")).toBe("same film, reduced");
+
+    // The draft's edit form keeps its link back to the pending spectrum, so saving the draft does not drop it.
+    const edit = await (await page(`/spectra/${draft.slug}/edit/`, cookie)).text();
+    expect(edit).toContain(`name="associated_note_${slug}" value="same film, reduced"`);
+
+    await env.DB.prepare("UPDATE spectra SET status = 'published', published_at = datetime('now') WHERE id = ?").bind(id).run();
+    expect(await (await page(`/spectra/${slug}/`)).text()).toContain("reduced / oxidised");
+    const v2 = await (await exports.default.fetch(`https://api.eelsdb.eu/v2/spectra/${id}`)).json<any>();
+    expect(v2.associated).toEqual([expect.objectContaining({ title: expect.any(String), comment: "reduced / oxidised" })]);
+  });
+});
+
+describe("submitting another spectrum", () => {
+  const OWNER = 9910310;
+  const OTHER = 9910311;
+  const MICROSCOPE = "Copytron 3000";
+  const page = (path: string, cookie: string) => exports.default.fetch(`https://eelsdb.eu${path}`, { headers: { Cookie: cookie } });
+  const submit = async (cookie: string, values: Record<string, string>) => {
+    const id = Number(new URL((await postSubmit(cookie, formData({ ...fields, ...values }))).headers.get("location")!, "https://x").searchParams.get("submitted"));
+    return { id, slug: (await env.DB.prepare("SELECT slug FROM spectra WHERE id = ?").bind(id).first<string>("slug"))! };
+  };
+
+  afterAll(async () => {
+    const owned = `SELECT id FROM spectra WHERE owner_id IN (${OWNER}, ${OTHER})`;
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM history WHERE spectrum_id IN (${owned})`),
+      env.DB.prepare(`DELETE FROM submissions WHERE spectrum_id IN (${owned})`),
+      env.DB.prepare(`DELETE FROM files WHERE spectrum_id IN (${owned})`),
+      env.DB.prepare(`DELETE FROM spectra WHERE owner_id IN (${OWNER}, ${OTHER})`),
+      env.DB.prepare(`DELETE FROM users WHERE id IN (${OWNER}, ${OTHER})`),
+    ]);
+  });
+
+  it("offers it with the reference, instrument and acquisition filled in", async () => {
+    const cookie = await sessionFor({ id: OWNER, display_name: "Copy Uploader" }, { email: true });
+    const { id, slug } = await submit(cookie, { title: "Reduced film", microscope: MICROSCOPE });
+    expect(await (await page(`/account/submissions/?submitted=${id}`, cookie)).text()).toContain(`<a href="/submit-data/?copy=${slug}">Submit another spectrum</a>`);
+
+    const next = await (await page(`/submit-data/?copy=${slug}`, cookie)).text();
+    expect(next).toContain(`value="${MICROSCOPE}"`);
+    expect(next).toContain('value="10.1017/S1431927616000179"');
+    expect(next).toContain("Copied from the spectrum you chose");
+    expect(next).not.toContain('value="Reduced film"');
+  });
+
+  it("copies from someone else's spectrum only once it is published", async () => {
+    const cookie = await sessionFor({ id: OWNER, display_name: "Copy Uploader" }, { email: true });
+    const stranger = await sessionFor({ id: OTHER, display_name: "Copy Stranger" }, { email: true });
+    const theirs = await submit(stranger, { title: "Strangers film", microscope: "Strangertron" });
+    const draft = await createSpectrum(env.DB, parseForm({ ...fields, title: "My draft film" }).form, { id: OWNER, display_name: "Copy Uploader", slug: null, licence: null }, "draft");
+
+    const pending = await (await page(`/submit-data/?copy=${theirs.slug}`, cookie)).text();
+    expect(pending).not.toContain("Strangertron");
+    expect(pending).not.toContain("Copied from the spectrum you chose");
+    expect(pending).toContain(`&quot;slug&quot;:&quot;${draft.slug}&quot;`);
+    expect(pending).not.toContain(`&quot;slug&quot;:&quot;${theirs.slug}&quot;`);
+    expect(await (await page(`/account/submissions/?submitted=${theirs.id}`, cookie)).text()).toContain('<a href="/submit-data/">Submit another spectrum</a>');
+
+    await env.DB.prepare("UPDATE spectra SET status = 'published' WHERE id = ?").bind(theirs.id).run();
+    const published = await (await page(`/submit-data/?copy=${theirs.slug}`, cookie)).text();
+    expect(published).toContain('value="Strangertron"');
+    expect(published).toContain("Copied from the spectrum you chose");
   });
 });

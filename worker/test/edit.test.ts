@@ -1,8 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadBundle } from "../src/api/format";
-import { valuesFromBundle } from "../src/submit/edit";
-import { parseForm } from "../src/submit/form";
+import { parseForm, valuesFromBundle } from "../src/submit/form";
 import { createSpectrum } from "../src/submit/store";
 import { sessionFor } from "./helpers/session";
 

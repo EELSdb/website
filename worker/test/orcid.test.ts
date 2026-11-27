@@ -2,7 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadBundle } from "../src/api/format";
 import { sha256 } from "../src/auth";
-import { valuesFromBundle } from "../src/submit/edit";
+import { valuesFromBundle } from "../src/submit/form";
 import { sessionFor } from "./helpers/session";
 
 const SITE = "https://eelsdb.eu";

@@ -1,5 +1,6 @@
 // Parses and validates the submit/edit form into typed rows.
 import { ELEMENTS } from "../elements";
+import type { SpectrumBundle } from "../api/format";
 
 export const SOURCES = ["file", "companion", "profile", "user", "estimate", "unknown"] as const;
 export const BEAM_ENERGIES = [60, 80, 120, 200, 300];
@@ -13,6 +14,7 @@ export const UNIT_LABELS: Record<string, string> = {
   normalised: "Normalised",
 };
 export const XAS_FIELDS = ["facility", "beamline", "source_type", "monochromator", "resolving_power", "detection_mode", "polarisation", "polarisation_angle_deg", "calibration_reference", "i0_normalisation"];
+const REF_FIELDS = ["doi", "url", "authors", "journal", "volume", "issue", "page", "year", "title", "freetext"];
 export const COMPANION_EXTENSIONS = ["emd", "ser", "emi", "dm3", "dm4"];
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 /** Other versions a contributor may upload next to the spectrum, each as its own file. "raw" is the raw data of a background-subtracted spectrum. */
@@ -75,7 +77,7 @@ export type ParsedForm = {
   edges: { element: string; edge: string }[];
   keywords: string[];
   otherUrls: { url: string; title: string | null }[];
-  associated: string[];
+  associated: { slug: string; comment: string | null }[];
   acquisition: Record<string, unknown>;
   xas: Record<string, unknown> | null;
   treatment: Record<string, unknown>;
@@ -217,7 +219,7 @@ export function parseForm(body: Body): { form: ParsedForm; errors: Record<string
       edges,
       keywords: [...new Set((text(body, "keywords", 500) ?? "").split(",").map((k) => k.trim()).filter(Boolean))],
       otherUrls,
-      associated,
+      associated: associated.map((slug) => ({ slug, comment: text(body, `associated_note_${slug}`, 200) })),
       acquisition: {
         microscope: text(body, "microscope", 200),
         gun_type: text(body, "gun_type", 100),
@@ -285,6 +287,81 @@ export function parseForm(body: Body): { form: ParsedForm; errors: Record<string
       instrument: iid ? { id: iid, version: iversion || 1 } : null,
     },
   };
+}
+
+const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+
+/** The form values that reproduce a spectrum's stored rows. */
+export function valuesFromBundle(b: SpectrumBundle): Record<string, string> {
+  const s = b.spectrum;
+  const a = b.acquisition ?? {};
+  const t = b.treatment ?? {};
+  const r = b.reference ?? {};
+  const v: Record<string, string> = {
+    title: s.title,
+    type: s.type,
+    phase: s.phase,
+    intensity_units: s.intensity_units,
+    formula: str(s.formula),
+    elements: b.elements.join(", "),
+    edges: b.edges.map((e) => `${e.element}_${e.edge}`).join("; "),
+    keywords: b.keywords.join(", "),
+    source_purity: str(s.source_purity),
+    description: str(s.description),
+    other_urls: b.otherUrls.map((u) => [u.url, u.title].filter(Boolean).join(" ")).join("\n"),
+    associated: b.links.map((l) => l.slug).join(" "),
+    ...Object.fromEntries(b.links.filter((l) => l.comment).map((l) => [`associated_note_${l.slug}`, l.comment!])),
+    instrument: a.instrument_profile_id ? `${a.instrument_profile_id}:${a.instrument_profile_version}` : "",
+  };
+  for (const k of ["microscope", "gun_type", "acquisition_mode", "detector", "resolution_ev", "probe_size_nm2", "beam_current", "integration_time_s", "readouts", "dispersion_ev", "monochromated"]) {
+    v[k] = str(a[k]);
+  }
+  for (const k of ["background_subtracted", "dark_current", "gain_variation", "calibration", "thickness_t_lambda", "deconv_other"]) v[k] = str(t[k]);
+  for (const k of ["deconv_fourier_log", "deconv_fourier_ratio", "deconv_stephens", "deconv_richardson_lucy", "deconv_maximum_entropy"]) {
+    if (Number(t[k])) v[k] = "1";
+  }
+  for (const k of XAS_FIELDS) v[`xas_${k}`] = str(b.xas?.[k]);
+  for (const k of REF_FIELDS) v[`ref_${k}`] = str(r[k]);
+
+  const kv = a.beam_energy_kv;
+  if (a.beam_energy_source === "unknown" || kv === null || kv === undefined) v.beam_energy_choice = "unknown";
+  else if ([60, 80, 120, 200, 300].includes(kv) && a.beam_energy_source !== "estimate") v.beam_energy_choice = String(kv);
+  else Object.assign(v, { beam_energy_choice: "other", beam_energy: String(kv) });
+  for (const [key, col] of [["beam_energy", "beam_energy"], ["convergence", "convergence"], ["collection", "collection"]] as const) {
+    const source = a[`${col}_source`];
+    const value = col === "beam_energy" ? a.beam_energy_kv : a[`${col}_mrad`];
+    if (col !== "beam_energy") {
+      if (source === "unknown" || value === null || value === undefined) v[`${key}_unknown`] = "1";
+      else v[key] = String(value);
+    }
+    if (source === "estimate") v[`${key}_approx`] = "1";
+    if (a[`${col}_uncertainty`] != null) v[`${key}_uncertainty`] = String(a[`${col}_uncertainty`]);
+    if (source && !["unknown", "estimate"].includes(source)) v[`${key}_source`] = source;
+  }
+  return v;
+}
+
+/** What a contributor's spectra usually share: the reference, instrument and acquisition. Never the specimen, treatment or conditions. */
+export const SHARED_FIELDS: readonly string[] = [
+  ...REF_FIELDS.map((k) => `ref_${k}`),
+  "instrument", "microscope", "detector", "gun_type", "acquisition_mode",
+  ...["beam_energy", "convergence", "collection"].flatMap((k) => [k, `${k}_choice`, `${k}_unknown`, `${k}_approx`, `${k}_uncertainty`, `${k}_source`]),
+  "resolution_ev", "monochromated", "integration_time_s", "readouts", "probe_size_nm2", "beam_current",
+  ...XAS_FIELDS.map((k) => `xas_${k}`),
+];
+const EELS_ONLY = /^(beam_energy|convergence|collection|monochromated|probe_size_nm2)/;
+
+/** The shared fields that a spectrum of this type has. */
+const sharedFieldsFor = (type: string) => SHARED_FIELDS.filter((k) => (type === "xrayabs" ? !EELS_ONLY.test(k) : !k.startsWith("xas_")));
+
+/** A spectrum's shared fields as form values. A value read from its file is no longer "from the file" in another spectrum. */
+export function sharedValues(b: SpectrumBundle): Record<string, string> {
+  const v = valuesFromBundle(b);
+  return Object.fromEntries(
+    sharedFieldsFor(b.spectrum.type)
+      .filter((k) => k in v && !(k.endsWith("_source") && ["file", "companion"].includes(v[k])))
+      .map((k) => [k, v[k]]),
+  );
 }
 
 /** "full" when beam energy and both angles are known (any source but unknown); not used for XAS. */

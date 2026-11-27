@@ -28,6 +28,7 @@ You can go back to an earlier step at any time from the list of steps.
 1. **EELS or X-ray absorption.** Choose what you measured. **X-ray absorption** is for near-edge X-ray absorption spectra (NEXAFS) of core edges, up to about 3 keV. The other steps appear after you choose.
    For X-ray absorption, the form leaves out the fields that apply only to EELS: the beam energy, the angles, the dispersion, monochromation, the probe size, the thickness and deconvolution.
    If a file looks like the other technique, the form tells you on the file's card. It does not change your choice.
+   To start from another spectrum, search for it under **Copy settings from another spectrum**. You can choose any of your own spectra, drafts included, or any published spectrum. The form fills in the reference, instrument and acquisition from it, and tints them until you change them. Check them.
 
 2. **Files.** Drop the spectrum file on the form, or click **choose files**.
 
@@ -35,8 +36,8 @@ You can go back to an earlier step at any time from the list of steps.
    The plot stays beside the form for the next steps.
    If your browser cannot read the file, you can still fill in the form and submit.
 
-   You can add more files for the same spectrum. A different specimen needs its own submission.
-   Under the plot of each file, choose what the file is in **This file is**:
+   Each submission holds one spectrum. You can add other versions of it, a low-loss spectrum and a companion file.
+   Under the name of each file, choose what the file is in **This file is**:
 
    - **Raw data** or **Background subtracted**: the spectrum. If you send both, the background-subtracted file is the main spectrum, and EELSdb keeps the raw data with it.
    - **Processed**: a processed version of the same spectrum, for example oscillator strength or smoothed (see [Processed versions](/docs/share/file-formats/#processed-versions)).
@@ -44,7 +45,9 @@ You can go back to an earlier step at any time from the list of steps.
    - **Companion low-loss (for thickness and deconvolution)**: EELSdb uses it to estimate the specimen thickness, and the spectrum page uses it for Fourier-ratio deconvolution.
    - **Companion file (beam settings)**: a file from the same session, for example a Velox `.emd` or TIA `.ser` survey. These files often record the beam energy and the convergence angle.
 
-   The form makes a first choice for each file. Check it.
+   The form chooses for the first spectrum file, a low-loss spectrum and a companion file. Check these choices.
+   For each other file, the card asks **What is this file?** The form does not continue until you choose what each file is, or remove the file with **Remove**. A file that EELSdb does not accept must be removed.
+   If a file is a different spectrum, for example another specimen or another edge, remove it and submit it on its own afterwards.
 
 3. **Specimen.** Type the specimen name and the chemical formula, for example `Fe2O3` or `(La0.7,Sr0.3)MnO3`, and, for EELS, choose the spectrum type: core loss, low loss or zero loss.
 
@@ -70,6 +73,8 @@ You can go back to an earlier step at any time from the list of steps.
    Under **Associated EELSdb spectra**, paste the addresses of related spectra on EELSdb, for example the low-loss spectrum of the same specimen.
 
 8. **Review.** Read the summary and the results of the file checks.
+   Under **Related spectra**, the form suggests spectra on EELSdb and your own drafts that may belong with this one: with the same DOI, the same specimen name or formula, or your own spectra of the same edge.
+   Tick any to link them, and say how they differ, for example "reduced / oxidised". The comment shows beside the link on the spectrum page.
    Agree to publish the data under the [Open Database Licence (ODbL)](https://opendatacommons.org/licenses/odbl/), then click **Submit for review**.
    Anyone may then reuse your data, also commercially, if they credit you and the EELS Data Base. You cannot withdraw the licence later.
    If you cannot publish under the ODbL, [contact the administrators](/contact/) before you submit. They can agree another open licence with you, such as CC BY 4.0, and the form then asks you to agree to that one.
@@ -95,6 +100,8 @@ Your [submissions page](/account/submissions/) lists each submission and its sta
 - Changes requested: A moderator asks you to change something. The notes column and an email tell you what.
 - Published: The spectrum is public.
 - Not accepted: A moderator rejected the submission. The notes tell you why.
+
+To send a related spectrum next, for example the oxidised form after the reduced one, click **Submit another spectrum**. The new form starts with the reference, instrument and acquisition of the spectrum you just submitted. The specimen and the treatment are not copied. Check the copied values.
 
 When a moderator requests changes, edit the submission and save it. It then goes back into the review queue.
 

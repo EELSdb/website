@@ -1,70 +1,17 @@
 import { Hono, type Context } from "hono";
-import { loadBundle, type SpectrumBundle } from "../api/format";
+import type { SpectrumBundle } from "../api/format";
 import { requireUser, type AppEnv } from "../auth";
 import { isModerator } from "../instruments";
-import { SPECTRUM_EXTENSIONS, XAS_FIELDS, checkUpload, cleanBrowserChecks, completeness, parseForm, type ParsedForm } from "./form";
+import { SPECTRUM_EXTENSIONS, checkUpload, cleanBrowserChecks, parseForm, valuesFromBundle, type ParsedForm } from "./form";
 import { submitDraftStatements } from "./drafts";
 import { SubmitPage, approvedInstruments, finishForm, formValues, rejectForm, wantsJson, submitBlock } from "./index";
 import { mediaType } from "../files";
 import { Layout } from "../pages/layout";
-import { coreStatements, instrumentOk, textColumnsStatement, textStatements } from "./store";
+import { coreStatements, instrumentOk, ownerBundle, textColumnsStatement, textStatements } from "./store";
 import { HistoryTimeline, spectrumHistory } from "../pages/history";
 
 export const edit = new Hono<AppEnv>();
 type C = Context<AppEnv>;
-type Values = Record<string, string>;
-
-const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
-
-/** The form values that reproduce a spectrum's stored rows. */
-export function valuesFromBundle(b: SpectrumBundle): Values {
-  const s = b.spectrum;
-  const a = b.acquisition ?? {};
-  const t = b.treatment ?? {};
-  const r = b.reference ?? {};
-  const v: Values = {
-    title: s.title,
-    type: s.type,
-    phase: s.phase,
-    intensity_units: s.intensity_units,
-    formula: str(s.formula),
-    elements: b.elements.join(", "),
-    edges: b.edges.map((e) => `${e.element}_${e.edge}`).join("; "),
-    keywords: b.keywords.join(", "),
-    source_purity: str(s.source_purity),
-    description: str(s.description),
-    other_urls: b.otherUrls.map((u) => [u.url, u.title].filter(Boolean).join(" ")).join("\n"),
-    associated: b.links.map((l) => l.slug).join(" "),
-    instrument: a.instrument_profile_id ? `${a.instrument_profile_id}:${a.instrument_profile_version}` : "",
-  };
-  for (const k of ["microscope", "gun_type", "acquisition_mode", "detector", "resolution_ev", "probe_size_nm2", "beam_current", "integration_time_s", "readouts", "dispersion_ev", "monochromated"]) {
-    v[k] = str(a[k]);
-  }
-  for (const k of ["background_subtracted", "dark_current", "gain_variation", "calibration", "thickness_t_lambda", "deconv_other"]) v[k] = str(t[k]);
-  for (const k of ["deconv_fourier_log", "deconv_fourier_ratio", "deconv_stephens", "deconv_richardson_lucy", "deconv_maximum_entropy"]) {
-    if (Number(t[k])) v[k] = "1";
-  }
-  for (const k of XAS_FIELDS) v[`xas_${k}`] = str(b.xas?.[k]);
-  for (const k of ["doi", "url", "authors", "journal", "volume", "issue", "page", "year", "title", "freetext"]) v[`ref_${k}`] = str(r[k]);
-
-  const kv = a.beam_energy_kv;
-  if (a.beam_energy_source === "unknown" || kv === null || kv === undefined) v.beam_energy_choice = "unknown";
-  else if ([60, 80, 120, 200, 300].includes(kv) && a.beam_energy_source !== "estimate") v.beam_energy_choice = String(kv);
-  else Object.assign(v, { beam_energy_choice: "other", beam_energy: String(kv) });
-  for (const [key, col] of [["beam_energy", "beam_energy"], ["convergence", "convergence"], ["collection", "collection"]] as const) {
-    const source = a[`${col}_source`];
-    const value = col === "beam_energy" ? a.beam_energy_kv : a[`${col}_mrad`];
-    if (col !== "beam_energy") {
-      if (source === "unknown" || value === null || value === undefined) v[`${key}_unknown`] = "1";
-      else v[key] = String(value);
-    }
-    if (source === "estimate") v[`${key}_approx`] = "1";
-    if (a[`${col}_uncertainty`] != null) v[`${key}_uncertainty`] = String(a[`${col}_uncertainty`]);
-    if (source && !["unknown", "estimate"].includes(source)) v[`${key}_source`] = source;
-  }
-  return v;
-}
-
 /** Changes that need a moderator: the data, the specimen or how it was measured. */
 const core = (f: ParsedForm) =>
   JSON.stringify({
@@ -97,7 +44,7 @@ async function editable(c: C) {
   const row = await c.env.DB.prepare("SELECT id, owner_id, status FROM spectra WHERE slug = ?").bind(c.req.param("slug")).first<any>();
   if (!row || !["published", "pending", "draft"].includes(row.status)) return null;
   if (row.owner_id !== user.id && (row.status === "draft" || !isModerator(user))) return null;
-  const bundle = await loadBundle(c.env.DB, row.id);
+  const bundle = await ownerBundle(c.env.DB, row.id);
   return bundle && { bundle, status: row.status as string };
 }
 

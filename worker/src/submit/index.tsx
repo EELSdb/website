@@ -6,9 +6,10 @@ import { requireUser, type AppEnv, type User } from "../auth";
 import { ELEMENTS } from "../elements";
 import NAMES from "../element-names.json";
 import { AccountLayout, Layout, RESEND_SCRIPT, TYPE_NAMES } from "../pages/layout";
-import { BEAM_ENERGIES, COMPANION_EXTENSIONS, MAX_FILE_BYTES, MAX_NOTE, OTHER_CODES, SPECTRUM_EXTENSIONS, UNIT_LABELS, VARIANTS, cleanBrowserChecks, collectUploads, parseForm } from "./form";
+import { BEAM_ENERGIES, COMPANION_EXTENSIONS, MAX_FILE_BYTES, MAX_NOTE, OTHER_CODES, SPECTRUM_EXTENSIONS, UNIT_LABELS, VARIANTS, SHARED_FIELDS, cleanBrowserChecks, collectUploads, parseForm, sharedValues } from "./form";
 import { createSpectrum, instrumentOk, storeFile } from "./store";
 import { DEFAULT_LICENCE, licenceOf } from "../api/metadata";
+import { loadBundle } from "../api/format";
 
 export const submit = new Hono<AppEnv>();
 type C = Context<AppEnv>;
@@ -137,14 +138,18 @@ const STEPS: [id: string, title: string, hint: string][] = [
   ["review", "Review", "Check and submit"],
 ];
 
+const Copied = () => <p class="hint step-intro">Copied from the spectrum you chose. Please check them.</p>;
+
 /** Fields that do not apply to X-ray absorption: disabled for it, so the browser neither shows nor sends them. */
 const EelsOnly = (props: { v: Values; children: Child }) => <fieldset class="eels-only" disabled={props.v.type === "xrayabs"}>{props.children}</fieldset>;
 
-function StepNav(props: { back?: boolean; next?: string }) {
+/** `blocked`: the id of a hint that says why Continue is disabled. */
+function StepNav(props: { back?: boolean; next?: string; blocked?: string }) {
   return (
     <div class="step-nav">
       {props.back && <button type="button" class="button secondary" data-back>Back</button>}
-      {props.next && <button type="button" class="button" data-next>{props.next}</button>}
+      {props.blocked && <p class="hint step-blocked" id={props.blocked} hidden></p>}
+      {props.next && <button type="button" class="button" data-next aria-describedby={props.blocked}>{props.next}</button>}
     </div>
   );
 }
@@ -230,7 +235,12 @@ export function SubmitBlocked({ user, next }: { user: User; next: string }) {
   );
 }
 
-export function SubmitPage(props: { c: C; v: Values; errors: Record<string, string>; instruments: Instrument[]; edit?: { slug: string; title: string; draft?: boolean; file?: { url: string; name: string } | null } }) {
+/** `copied`: the shared fields came from another spectrum. `earlier`: the user's own spectra, offered first to copy them from. */
+export function SubmitPage(props: {
+  c: C; v: Values; errors: Record<string, string>; instruments: Instrument[];
+  edit?: { slug: string; title: string; draft?: boolean; file?: { url: string; name: string } | null };
+  copied?: boolean; earlier?: { slug: string; title: string; formula: string | null; status: string }[];
+}) {
   const { c, v, errors } = props;
   const siteKey = c.env.TURNSTILE_SITE_KEY;
   const choice = v.beam_energy_choice ?? "";
@@ -295,7 +305,8 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
           </ol>
         </nav>
         <form method="post" enctype="multipart/form-data" class="submit-form" id="submit-form" novalidate data-edit={props.edit ? "1" : undefined}
-          data-current-file={props.edit?.file?.url} data-current-name={props.edit?.file?.name} data-slug={props.edit?.slug}>
+          data-current-file={props.edit?.file?.url} data-current-name={props.edit?.file?.name} data-slug={props.edit?.slug}
+          data-copied={props.copied ? JSON.stringify(SHARED_FIELDS.filter((k) => v[k])) : undefined}>
           <p class="hint required-legend"><Req /> Required</p>
           <Step id="technique">
             <div class="technique-choice" role="radiogroup" aria-label="EELS or X-ray absorption">
@@ -308,6 +319,13 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
                 <span><strong>X-ray absorption</strong> NEXAFS: near-edge fine structure at core edges, up to about 3 keV.</span>
               </label>
             </div>
+            {props.earlier && (
+              <div class="field copy-from" data-earlier={JSON.stringify(props.earlier)}>
+                <label for="f-copy">Copy settings from another spectrum (optional)</label>
+                <input type="search" id="f-copy" autocomplete="off" placeholder="Search by name or formula" aria-describedby="h-copy" />
+                <p class="hint" id="h-copy">Fills in the reference, instrument and acquisition from one of your spectra, drafts included, or from any published spectrum.</p>
+              </div>
+            )}
             <StepNav next="Continue" />
           </Step>
 
@@ -323,7 +341,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
               <p class="hint">
                 {props.edit
                   ? "Only to replace the spectrum file. To keep the current file, continue."
-                  : "The spectrum (DM3/DM4, MSA, Velox EMD, HyperSpy HSPY, XDI, or two columns of numbers), and optionally a matching low-loss spectrum and a companion file from the same session."}{" "}
+                  : "One spectrum per submission. You can add other versions of it, a low-loss spectrum and a companion file."}{" "}
                 Up to {MAX_FILE_MB} MB each.
               </p>
               <input type="file" id="f-drop" multiple hidden accept={[...new Set([...SPECTRUM_EXTENSIONS, ...COMPANION_EXTENSIONS])].map((e) => `.${e}`).join(",")} />
@@ -372,7 +390,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
               )}
             </div>
             <input type="hidden" name="browser_checks" id="browser-checks" value="" />
-            <StepNav back next="Continue" />
+            <StepNav back next="Continue" blocked="files-blocked" />
           </Step>
 
           <Step id="specimen">
@@ -415,7 +433,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
           </Step>
 
           <Step id="xas" hidden={v.type !== "xrayabs"}>
-            <p class="hint">XDI files fill these in.</p>
+            {props.copied ? <Copied /> : <p class="hint">XDI files fill these in.</p>}
             <Suggested
               db={c.env.DB}
               table="xas_acquisition"
@@ -431,6 +449,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
           </Step>
 
           <Step id="acquisition">
+            {props.copied && <Copied />}
             {props.instruments.length > 0 && (
               <Field name="instrument" label="Instrument profile" errors={errors} hint="Facility calibrations for this microscope. Choosing one fills the angles below.">
                 <select id="f-instrument" name="instrument">
@@ -550,6 +569,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
           </Step>
 
           <Step id="reference">
+            {props.copied && <Copied />}
             <Field name="ref_doi" label="DOI of the paper" errors={errors} hint="Paste a DOI and press Look up to fill in the rest from CrossRef.">
               <div class="inline-form">
                 {input("ref_doi", v, { placeholder: "10.1017/S1431927616000179" })}
@@ -572,6 +592,7 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
             <Field name="ref_freetext" label="Other reference" errors={errors} hint="For example a thesis, a conference talk or “unpublished”.">{input("ref_freetext", v)}</Field>
             <Field name="associated" label="Associated EELSdb spectra" errors={errors} hint="Related spectra on this site, for example the low-loss of the same specimen. Search by name or formula, or paste their addresses.">
               {input("associated", v)}
+              {Object.entries(v).filter(([k]) => k.startsWith("associated_note_")).map(([k, note]) => <input type="hidden" name={k} value={note} />)}
             </Field>
             <Field name="other_urls" label="Other links" errors={errors} hint="One per line: the address, then an optional title.">
               <textarea id="f-other_urls" name="other_urls" rows={2}>{v.other_urls ?? ""}</textarea>
@@ -581,6 +602,15 @@ export function SubmitPage(props: { c: C; v: Values; errors: Record<string, stri
 
           <Step id="review">
             <div id="summary" class="summary"></div>
+            <div id="related" class="related">
+              <h3>Related spectra</h3>
+              <p class="hint related-tick">Tick any you want to link to this spectrum, and say how they differ.</p>
+              <ul class="plain-list"></ul>
+              <p class="hint">
+                To link any other spectrum on EELSdb, search for it under{" "}
+                <button type="button" class="link-button" data-goto="reference" data-field="associated">Associated EELSdb spectra</button>.
+              </p>
+            </div>
             <div id="final-checks" class="final-checks" hidden>
               <h3>File checks</h3>
               <p class="checks-status muted"></p>
@@ -636,9 +666,21 @@ export async function rejectForm(c: C, errors: Record<string, string>, status: 4
 
 export const finishForm = (c: C, url: string) => (wantsJson(c) ? c.json({ redirect: url }) : c.redirect(url));
 
-submit.get("/submit-data/", requireUser, async (c) =>
-  c.html(<SubmitPage c={c} v={{}} errors={{}} instruments={await approvedInstruments(c.env.DB)} />),
-);
+submit.get("/submit-data/", requireUser, async (c) => {
+  const db = c.env.DB;
+  const user = c.get("user")!;
+  const copy = c.req.query("copy");
+  const from = copy
+    ? await db.prepare("SELECT id FROM spectra WHERE slug = ? AND (status = 'published' OR (owner_id = ? AND status != 'rejected'))").bind(copy, user.id).first<number>("id")
+    : null;
+  const bundle = from ? await loadBundle(db, from) : null;
+  const { results: earlier } = await db.prepare(
+    "SELECT slug, title, formula, status FROM spectra WHERE owner_id = ? AND status != 'rejected' ORDER BY created_at DESC, id DESC LIMIT 20",
+  ).bind(user.id).all<{ slug: string; title: string; formula: string | null; status: string }>();
+  return c.html(
+    <SubmitPage c={c} v={bundle ? sharedValues(bundle) : {}} errors={{}} instruments={await approvedInstruments(db)} copied={!!bundle} earlier={earlier} />,
+  );
+});
 
 submit.post("/submit-data/", requireUser, async (c) => {
   const user = c.get("user")!;
@@ -682,6 +724,9 @@ submit.get("/account/submissions/", requireUser, async (c) => {
      FROM submissions b JOIN spectra s ON s.id = b.spectrum_id WHERE b.submitted_by = ? ORDER BY b.created_at DESC, b.id DESC`,
   ).bind(user.id).all<any>();
   const just = c.req.query("submitted");
+  const justSlug = just
+    ? await c.env.DB.prepare("SELECT slug FROM spectra WHERE id = ? AND owner_id = ?").bind(Number(just) || 0, user.id).first<string>("slug")
+    : null;
   const STATUS: Record<string, string> = {
     pending: "Waiting for review",
     changes_requested: "Changes requested",
@@ -691,7 +736,12 @@ submit.get("/account/submissions/", requireUser, async (c) => {
   return c.html(
     <AccountLayout title="Your submissions" current="/account/submissions/" user={user}>
       <h1>Your submissions</h1>
-      {just && <p class="notice success" role="status">Thank you. Your spectrum is in the review queue; you will see its status here.</p>}
+      {just && (
+        <p class="notice success" role="status">
+          Thank you. Your spectrum is in the review queue; you will see its status here.{" "}
+          <a href={justSlug ? `/submit-data/?copy=${encodeURIComponent(justSlug)}` : "/submit-data/"}>Submit another spectrum</a>
+        </p>
+      )}
       {results.length ? (
         <div class="table-scroll">
           <table>

@@ -679,6 +679,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
                 {b.links.map((l) => (
                   <li>
                     <a href={`/spectra/${encodeURIComponent(l.slug)}/`}>{spectrumName(l.title, l.accession)}</a> <TypeBadge type={l.type} />
+                    {l.comment && <span class="muted"> — {l.comment}</span>}
                   </li>
                 ))}
               </ul>
@@ -748,14 +749,14 @@ export async function spectrumPage(c: Context<AppEnv>) {
                   <span>{v.label}</span>
                 </label>
               ))}
-              <p class="hint" id="download-versions-hint" hidden>This format holds the main spectrum only.</p>
+              <p class="hint" id="download-versions-hint" role="status" hidden></p>
             </fieldset>
           )}
           <fieldset class="download-formats">
             <legend>Format</legend>
             {downloads.map((d, i) => (
               <label>
-                <input type="radio" name="download-format" value={d.href} data-name={d.name} data-text={TEXT_FILE.test(d.name) ? "1" : undefined} data-versioned={VERSIONED.has(d.id) ? "1" : undefined} checked={i === 0} />
+                <input type="radio" name="download-format" value={d.href} data-name={d.name} data-text={TEXT_FILE.test(d.name) ? "1" : undefined} data-versioned={VERSIONED.has(d.id) ? "1" : undefined} data-main-only={d.id === "hspy" ? "1" : undefined} checked={i === 0} />
                 <span><strong>{d.label}</strong> <span class="muted small">{d.hint}</span></span>
               </label>
             ))}

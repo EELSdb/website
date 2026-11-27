@@ -124,7 +124,14 @@ export function picker({ id, after, label, placeholder, describedby, chipsLabel,
     if (freeText) changed();
     input.value.trim() ? open() : close();
   });
-  input.addEventListener("blur", close);
+  input.addEventListener("blur", () => {
+    close();
+    // Leaving the field picks a whole typed word, as a comma would; otherwise "Fe" looks entered but is not.
+    if (exact && input.value.trim()) {
+      input.value += " ";
+      pickWords();
+    }
+  });
   input.addEventListener("keydown", (e) => {
     const shown = !list.hidden;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

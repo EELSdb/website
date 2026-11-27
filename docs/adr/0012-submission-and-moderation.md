@@ -17,10 +17,22 @@ The contributor flow at `/submit-data/` has these steps:
 
 1. The contributor signs in. The site does not accept anonymous submissions. Submitting needs a confirmed email address, so the moderation emails reach the contributor. A site setting can also require a linked ORCID iD ([ADR 0018](/docs/adr/0018-sign-in/)).
 2. The contributor chooses EELS or X-ray absorption. The other steps appear only after this choice, because most of the form depends on it. EELS limits the spectrum type to core loss, low loss and zero loss. X-ray absorption sets the type. If a file looks like the other technique, its card says so, but the form does not switch on its own.
-3. The contributor drops one or more files. Pyodide starts to load when the page opens. Each file gets a card with the check result and a plot. The page assigns roles automatically.
+3. The contributor drops one or more files. Pyodide starts to load when the page opens. Each file gets a card with the check result and a plot. A submission holds one spectrum, with optional other versions of it, a low-loss spectrum and a companion file. See [One spectrum per submission](#one-spectrum-per-submission).
 4. The form pre-fills fields from the file: the MSA or XDI header, DM tags and the energy range. Pre-filled fields stay tinted until the contributor edits them.
 5. The form has steps, and it validates each step. The XAS step appears only for XAS. A review step runs the checks again.
 6. The page sends the form as a background POST, so the files survive a validation error. Without JavaScript, the form is one long page.
+
+### One spectrum per submission
+
+- A submission, and an upload, holds one spectrum. It can also hold other versions of it, related spectra of the same specimen with a comment ("Other"), a low-loss spectrum and a companion file.
+- The page gives a role only to the first spectrum file (raw data or background subtracted), a low-loss spectrum and a companion file. It never guesses that a second spectrum is a processed version of the first.
+- Each other file shows "What is this file?" on its card, in the warning colour. The card says that a submission holds one spectrum: if the file is a different spectrum, the contributor removes it and submits it on its own afterwards.
+- The page never leaves out a file silently. A file without a role, including a file the page cannot accept, blocks the files step until the contributor chooses a role or removes the file. A note beside Continue names the file.
+- Each file is offered only the roles its extension allows.
+- After a submit, the submissions page offers "Submit another spectrum". It opens a new form filled with the shared fields of the spectrum just submitted: the reference, the instrument profile, and the acquisition (microscope, detector, beam energy, angles and other settings, and the beamline fields for X-ray absorption). It never copies the specimen, the treatment or the energy dispersion, which often differs from file to file. A value that came from the first spectrum's file counts as given by the contributor.
+- The form's first step also has "Copy settings from another spectrum": a search over the contributor's own spectra (drafts and pending included) and every published spectrum. Choosing one opens the form filled the same way. Another contributor's spectrum can be copied only once it is published, because until then its details are private.
+- The first step also lists the contributor's 20 most recent spectra and drafts that are not rejected. Choosing one fills the same shared fields into a new form. Only the contributor's own spectra can be copied.
+- The review step suggests related spectra to link: published spectra, and the contributor's own pending spectra and drafts, with the same DOI, specimen name or formula, or the same edge from the same contributor. Each link can have a short comment, for example "reduced / oxidised". The spectrum page and API v2 show it beside the link.
 
 ### Server on submit
 
@@ -85,4 +97,5 @@ The limits are per hour and protect only against floods. Each account can send 6
 
 - A moderator CLI. We rejected it because moderators should install nothing ([ADR 0002](/docs/adr/0002-no-server-side-python/)).
 - Showing the submitter the files that would be published. We rejected this because the moderator's run is the one that counts.
+- Several spectra in one upload, each other spectrum saved as a draft to finish later. We rejected it because the extra role ("A different spectrum") and the drafts it made confused contributors. "Submit another spectrum" with the shared fields copied covers the same need. A bulk upload can come later as its own feature.
 - Python Workers or Containers for review. [ADR 0002](/docs/adr/0002-no-server-side-python/) gives the reasons against them.

@@ -485,7 +485,18 @@ function move(delta) {
 form.addEventListener("click", (e) => {
   if (e.target.closest("[data-next]")) move(1);
   else if (e.target.closest("[data-back]")) move(-1);
-  else if (e.target.closest("[data-goto]")) go(e.target.closest("[data-goto]").dataset.goto);
+  else if (e.target.closest("[data-goto]")) {
+    const { goto, field: name } = e.target.closest("[data-goto]").dataset;
+    go(goto, { focus: !name });
+    if (name) {
+      const box = field(name).closest(".field");
+      box.scrollIntoView({ block: "center" });
+      ($("input:not([hidden]):not([type=hidden])", box) ?? field(name)).focus({ preventScroll: true });
+      box.classList.remove("flash");
+      void box.offsetWidth;
+      box.classList.add("flash");
+    }
+  }
 });
 
 $(".steps").addEventListener("click", (e) => {
@@ -511,7 +522,7 @@ for (const input of $$(".variant-files input[type=file]:not([data-other])", form
 // Related spectra that are not versions of this one (beam damage, another area…): several allowed, each with a comment.
 const OTHER_SLOTS = $$(".variant-files input[data-other]", form).map((input) => input.name.replace(/_file$/, ""));
 if (OTHER_SLOTS.length) ROLES.other = "Other (with a comment)";
-Object.assign(ROLES, { lowloss: "Companion low-loss (for thickness and deconvolution)", companion: "Companion file (beam settings)", unused: "Leave out" });
+Object.assign(ROLES, { lowloss: "Companion low-loss (for thickness and deconvolution)", companion: "Companion file (beam settings)" });
 const others = () => files.filter((f) => f.role === "other");
 const isVariant = (role) => role?.startsWith("variant_");
 // An edit replaces the one spectrum file, so there raw and background subtracted take the same place.
@@ -523,11 +534,23 @@ const nextButton = $("#step-files [data-next]");
 const ext = (f) => f.name.split(".").pop().toLowerCase();
 const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
-function filesReady() {
-  if (files.some((f) => f.state === "reading")) return false;
-  if (others().length > OTHER_SLOTS.length || others().some((f) => !f.note?.trim())) return false;
-  return editing || !!mainFile();
+/** Why the files step cannot go on, naming the file in the way; null when nothing is wrong. */
+function filesProblem() {
+  const unplaced = files.find((f) => !f.role && f.state !== "reading");
+  if (unplaced) {
+    return unplaced.rejected
+      ? `"${unplaced.file.name}" cannot be submitted. Remove it to continue.`
+      : `"${unplaced.file.name}" is not part of the submission yet. Choose what it is, or remove it.`;
+  }
+  const uncommented = others().find((f) => !f.note?.trim());
+  if (uncommented) return `Write a comment for "${uncommented.file.name}".`;
+  if (!editing && !mainFile() && !files.some((f) => f.state === "reading")) {
+    return files.length ? "Choose which file is the spectrum: raw data or background subtracted." : "Add your spectrum file.";
+  }
+  return null;
 }
+
+const filesReady = () => !files.some((f) => f.state === "reading") && !filesProblem();
 
 function syncInputs() {
   const main = mainFile();
@@ -548,6 +571,9 @@ function syncInputs() {
   if (main) field("background_subtracted").value = main.role === "bgsub" ? "1" : "0";
   nextButton.disabled = !filesReady();
   nextButton.textContent = files.some((f) => f.state === "reading") ? "Checking files…" : "Continue";
+  const hint = $("#files-blocked");
+  hint.textContent = filesProblem() ?? "";
+  hint.hidden = !hint.textContent;
   syncSubmit();
 }
 
@@ -555,7 +581,10 @@ const looksLowLoss = (r) => r?.points !== undefined && r.energy_min < 10 && r.en
 // Raw counts are never negative; the noise on a background-subtracted pre-edge dips below zero.
 const guessMain = (f) => (f.result?.findings?.some((x) => x.code === "negative_counts") ? "bgsub" : "raw");
 
-/** Roles the submitter has not chosen: the spectrum (raw, background subtracted or both), then a low-loss, then a companion; the rest left out. */
+/**
+ * Roles the submitter has not chosen: the first spectrum (raw or background subtracted), then a low-loss, then a companion.
+ * Other spectra get no role, so the form asks what they are rather than guess that they are versions of the first.
+ */
 function assignRoles() {
   const taken = new Set(files.filter((f) => f.chosen).map((f) => slot(f.role)));
   const free = files.filter((f) => !f.chosen && !f.rejected);
@@ -567,11 +596,10 @@ function assignRoles() {
     taken.add(slot(role));
   };
   const spectra = free.filter(isSpectrum);
-  for (const f of spectra.filter((f) => !looksLowLoss(f.result))) take(guessMain(f), f);
-  if (spectra[0] && !mainFile()) take(guessMain(spectra[0]), spectra[0]);
+  const main = spectra.find((f) => !looksLowLoss(f.result)) ?? spectra[0];
+  if (main && !mainFile()) take(guessMain(main), main);
   take("lowloss", spectra.find((f) => !f.role && looksLowLoss(f.result)));
   take("companion", free.find((f) => !f.role && !isSpectrum(f) && f.state !== "reading" && COMPANION_EXT.includes(ext(f.file))));
-  for (const f of free) f.role ??= f.state === "reading" ? null : "unused";
 }
 
 function render() {
@@ -590,16 +618,25 @@ function paintCard(f) {
   f.card.toggleAttribute("data-main", f === mainFile());
   const select = $("select", f.card);
   select.value = f.role ?? "";
+  const othersFull = others().length >= OTHER_SLOTS.length;
+  for (const o of select.options) {
+    if (!o.value) continue;
+    const taken = o.value === "other" ? othersFull && f.role !== "other" : files.some((g) => g !== f && slot(g.role) === slot(o.value));
+    o.disabled = !o.allowed || taken;
+    o.textContent = taken ? `${ROLES[o.value]} (already added)` : ROLES[o.value];
+  }
   select.disabled = !!f.rejected || f.state === "reading";
   $(".file-status", f.card).textContent = f.status;
-  const leftOut = f.role === "unused" && f.result?.points !== undefined && !f.chosen;
-  $(".unused-note", f.card).hidden = !leftOut;
+  const unplaced = !f.role && f.state !== "reading";
+  $(".unplaced-note", f.card).hidden = !unplaced;
+  $(".unplaced-note strong", f.card).textContent = f.rejected ? "This file cannot be submitted. " : "What is this file? ";
+  $(".unplaced-note span", f.card).textContent = f.rejected
+    ? "Remove it to continue."
+    : "A submission holds one spectrum. If this file is a version of it, choose which above. If it is a different spectrum, remove this file and submit it on its own afterwards.";
   const other = f.role === "other";
   $(".other-note", f.card).hidden = !other;
-  const tooMany = other && others().indexOf(f) >= OTHER_SLOTS.length;
-  $(".other-limit", f.card).hidden = !tooMany;
   const clash = f === mainFile() ? techniqueClash(f) : null;
-  f.card.toggleAttribute("data-warn", leftOut || !!clash);
+  f.card.toggleAttribute("data-warn", unplaced || !!clash);
   const note = $(".technique-note", f.card);
   note.hidden = !clash;
   note.textContent = clash ?? "";
@@ -620,22 +657,25 @@ let cards = 0;
 function buildCard(f) {
   const id = `file-role-${++cards}`;
   const select = el("select", { id }, el("option", { value: "", textContent: "Choose…" }));
-  for (const [value, label] of Object.entries(ROLES)) select.append(el("option", { value, textContent: label }));
+  for (const [value, label] of Object.entries(ROLES)) {
+    const allowed = value === "companion" ? COMPANION_EXT.includes(ext(f.file)) : SPECTRUM_EXT.includes(ext(f.file));
+    select.append(el("option", { value, textContent: label, allowed }));
+  }
   select.addEventListener("change", () => {
-    const role = select.value;
-    for (const other of files) if (other !== f && slot(other.role) === slot(role) && role !== "unused" && role !== "other") other.chosen = false;
-    f.role = role;
-    f.chosen = true;
+    // Roles on screen stay put; otherwise the automatic guess would reshuffle the other cards.
+    for (const g of files) g.chosen ||= g.state !== "reading";
+    f.role = select.value || null;
     render();
-    if (role !== "unused") applyResult(f);
+    applyResult(f);
   });
   const noteInput = el("input", { type: "text", id: `${id}-note`, maxLength: 500, value: f.note ?? "" });
   noteInput.addEventListener("input", () => {
     f.note = noteInput.value;
     syncInputs();
   });
-  const remove = el("button", { type: "button", className: "icon-button", title: "Remove", "aria-label": `Remove ${f.file.name}` });
-  remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const remove = el("button", { type: "button", className: "icon-button file-remove" });
+  remove.setAttribute("aria-label", `Remove ${f.file.name}`);
+  remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Remove';
   remove.addEventListener("click", () => {
     files.splice(files.indexOf(f), 1);
     f.card.remove();
@@ -649,25 +689,17 @@ function buildCard(f) {
       el("span", { className: "file-name", textContent: f.file.name }),
       el("span", { className: "file-size", textContent: size(f.file.size) }),
       remove),
-    el("div", { className: "file-plot" }),
     el("div", { className: "file-role" }, el("label", { htmlFor: id, textContent: "This file is" }), select),
+    el("p", { className: "hint unplaced-note", hidden: true }, el("strong"), el("span")),
     el(
       "div",
       { className: "field other-note", hidden: true },
       el("label", { htmlFor: `${id}-note`, textContent: "Comment (required)" }),
       noteInput,
       el("p", { className: "hint", textContent: "What this spectrum shows, for example \"same area after 60 s of beam exposure\"." }),
-      el("p", { className: "error other-limit", hidden: true, textContent: `At most ${OTHER_SLOTS.length} other spectra per submission: leave this one out or send it separately.` }),
     ),
     el("p", { className: "hint technique-note", hidden: true }),
-    el(
-      "p",
-      { className: "hint unused-note", hidden: true },
-      el("strong", { textContent: "This file will not be included. " }),
-      editing
-        ? "Each submission has one spectrum: send this one separately afterwards."
-        : "Each submission is one spectrum: raw data, background subtracted, or both. If this file is a processed version of it, choose that above; if it is a different spectrum, send it separately afterwards.",
-    ),
+    el("div", { className: "file-plot" }),
     el(
       "section",
       { className: "card-section" },
@@ -712,9 +744,9 @@ function placeDropzone() {
   if (more === (dropzone.previousElementSibling === list)) return;
   if (more) list.after(dropzone);
   else list.before(dropzone);
-  $("strong", dropzone).textContent = more ? "Add another file for this spectrum" : dropText[0];
+  $("strong", dropzone).textContent = more ? "Add a companion, processed or related file" : dropText[0];
   $(".hint", dropzone).textContent = more
-    ? `A companion low-loss, a companion file from the same session, a processed version, or a related spectrum such as the same area after beam damage. A different specimen needs its own submission. Up to ${MAX_BYTES / 1024 / 1024} MB each.`
+    ? `A companion low-loss, a companion file from the same session, a processed version, or a related spectrum such as the same area after beam damage. A different spectrum needs its own submission. Up to ${MAX_BYTES / 1024 / 1024} MB each.`
     : dropText[1];
 }
 $("#browse").addEventListener("click", () => picker.click());
@@ -855,7 +887,7 @@ function guessType(f) {
 /** Pre-fill the form from what a file says, without overwriting anything typed. */
 function applyResult(f) {
   const r = f.result;
-  if (!r || !f.role || f.role === "unused" || f.current || isVariant(f.role) || (f.role === "raw" && f !== mainFile())) return;
+  if (!r || !f.role || f.current || isVariant(f.role) || (f.role === "raw" && f !== mainFile())) return;
   const source = f.role === "companion" ? "companion" : "file";
   prefill("beam_energy", r.meta.beam_energy_kv, source);
   prefill("convergence", r.meta.convergence_mrad, source);
@@ -1307,10 +1339,12 @@ function editButton(id) {
   return b;
 }
 
+let showRelated = () => {};
+
 function review() {
   const summary = $("#summary");
   summary.replaceChildren();
-  const used = files.filter((f) => f.role && f.role !== "unused" && !f.current);
+  const used = files.filter((f) => f.role && !f.current);
   const group = (id, title, rows) => {
     const dl = el("dl", { className: "meta" });
     for (const [label, value] of rows) dl.append(el("dt", { textContent: label }), el("dd", { textContent: value }));
@@ -1338,6 +1372,7 @@ function review() {
     }
     group(id, $("h2", s).textContent, rows);
   }
+  showRelated();
   finalChecks();
 }
 
@@ -1429,6 +1464,7 @@ syncXas();
 syncInputs();
 const withError = $(".has-error", form)?.closest("section.step");
 go(withError?.dataset.step ?? (technique() ? "files" : "technique"), { focus: false });
+for (const name of JSON.parse(form.dataset.copied ?? "[]")) (form.querySelector(`[name="${name}"]:checked`) ?? field(name))?.classList.add("prefilled");
 
 // Editing: read the spectrum's current file too, for the side panel only. It is never uploaded again or used to fill fields.
 if (editing && form.dataset.currentFile) {
@@ -1442,6 +1478,80 @@ if (editing && form.dataset.currentFile) {
       render();
     } catch {}
   })();
+}
+
+// Copy settings: the user's own spectra (drafts too, which the search leaves out) first, then published ones.
+{
+  const box = $(".copy-from");
+  const input = $("#f-copy");
+  if (box && input) {
+    const earlier = JSON.parse(box.dataset.earlier);
+    const list = el("ul", { className: "picker-list spectrum-options", id: "copy-list", hidden: true });
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", "Spectra to copy from");
+    for (const [k, v] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": list.id })) input.setAttribute(k, v);
+    const picker = el("div", { className: "picker" });
+    input.replaceWith(picker);
+    picker.append(input, list);
+    const STATUS = { draft: "your draft", pending: "yours, in moderation", published: "yours" };
+    let matches = [];
+    let active = -1;
+    let seq = 0;
+    const go = (s) => (location.href = `/submit-data/?copy=${encodeURIComponent(s.slug)}`);
+    const close = () => {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      active = -1;
+    };
+    const setActive = (i) => {
+      active = i;
+      [...list.children].forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
+      if (i < 0) input.removeAttribute("aria-activedescendant");
+      else input.setAttribute("aria-activedescendant", `copy-opt-${i}`);
+    };
+    const show = async () => {
+      const q = input.value.trim();
+      const mine = ++seq;
+      const own = earlier.filter((s) => !q || `${s.title} ${s.formula ?? ""}`.toLowerCase().includes(q.toLowerCase()));
+      const found = q.length >= 2 ? await (await fetch(`/search/spectra.json?${new URLSearchParams({ q })}`)).json() : [];
+      if (mine !== seq) return;
+      const ownSlugs = new Set(earlier.map((s) => s.slug));
+      matches = [...own, ...found.filter((s) => !ownSlugs.has(s.slug) && s.status === "published")];
+      if (!matches.length && !q) return close();
+      list.replaceChildren(
+        ...(matches.length
+          ? matches.map((s, i) => {
+              const meta = [s.formula, ownSlugs.has(s.slug) ? STATUS[s.status] : s.author].filter(Boolean).join(" · ");
+              const li = el("li", { id: `copy-opt-${i}` }, el("span", { textContent: s.name ?? s.title }), el("span", { className: "n", textContent: meta }));
+              li.setAttribute("role", "option");
+              li.addEventListener("mousedown", (e) => e.preventDefault());
+              li.addEventListener("click", () => go(s));
+              return li;
+            })
+          : [el("li", { className: "none", textContent: q.length < 2 ? "Type at least two letters" : "No matching spectra" })]),
+      );
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      setActive(matches.length ? 0 : -1);
+    };
+    input.addEventListener("focus", show);
+    input.addEventListener("input", show);
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", (e) => {
+      const shown = !list.hidden;
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && shown && matches.length) {
+        e.preventDefault();
+        setActive((active + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (shown && active >= 0) go(matches[active]);
+      } else if (e.key === "Escape" && shown) {
+        e.preventDefault();
+        close();
+      }
+    });
+  }
 }
 
 // Associated spectra: a type-ahead over published spectra (and the user's pending ones). The text field stays the
@@ -1557,13 +1667,63 @@ if (editing && form.dataset.currentFile) {
 
   // Spectra already in the field (editing, or the form came back with an error) become chips.
   const initial = field.value.split(/[\s,]+/).filter(Boolean).map(slugOf);
+  for (const slug of initial) chosen.set(slug, { slug, title: slug });
   renderChips();
   if (initial.length) {
     fetchJson(new URLSearchParams(initial.map((s) => ["slug", s]))).then((found) => {
-      const bySlug = new Map(found.map((s) => [s.slug, s]));
-      for (const slug of initial) chosen.set(slug, bySlug.get(slug) ?? { slug, title: slug });
+      for (const s of found) if (chosen.has(s.slug)) chosen.set(s.slug, s);
       renderChips();
+      if (current === "review") showRelated();
     });
   }
+
+  const noteFields = $$('input[type="hidden"][name^="associated_note_"]', form);
+  const notes = new Map(noteFields.map((n) => [n.name.slice("associated_note_".length), n.value]));
+  const related = $("#related");
+  let suggested = [];
+  let relatedSeq = 0;
+  const renderRelated = () => {
+    // The form can be sent from any step, so the server's notes stay until every chosen link has its own input here.
+    for (const n of noteFields) n.remove();
+    const rows = [...chosen.values(), ...suggested.filter((s) => !chosen.has(s.slug))];
+    $(".related-tick", related).hidden = !rows.length;
+    $("ul", related).replaceChildren(
+      ...rows.map((s) => {
+        const name = s.name ?? (s.accession ? `${s.title} (${s.accession})` : s.title);
+        const on = chosen.has(s.slug);
+        const note = attrs(el("input", { type: "text", name: `associated_note_${s.slug}`, maxLength: 200, placeholder: "How it relates to this spectrum (optional)", value: notes.get(s.slug) ?? "", disabled: !on }), {
+          "aria-label": `How ${name} relates to this spectrum`,
+        });
+        note.addEventListener("input", () => notes.set(s.slug, note.value));
+        const tick = el("input", { type: "checkbox", checked: on });
+        tick.addEventListener("change", () => {
+          if (tick.checked) chosen.set(s.slug, s);
+          else chosen.delete(s.slug);
+          write();
+          renderChips();
+          note.disabled = !tick.checked;
+        });
+        const why = [s.reason && s.reason[0].toUpperCase() + s.reason.slice(1), s.status === "draft" ? "your draft" : s.status === "pending" ? "not published yet" : ""]
+          .filter(Boolean)
+          .join(" · ");
+        return el("li", {}, el("label", { className: "check" }, tick, el("span", {}, name, why ? el("span", { className: "muted small", textContent: ` ${why}` }) : null)), note);
+      }),
+    );
+  };
+  showRelated = async () => {
+    const mine = ++relatedSeq;
+    renderRelated();
+    // `field` in this block is the associated-spectra input.
+    const value = (name) => form.querySelector(`[name="${name}"]`)?.value ?? "";
+    const params = new URLSearchParams({ formula: value("formula"), title: value("title"), doi: value("ref_doi"), edges: value("edges") });
+    if (form.dataset.slug) params.set("exclude", form.dataset.slug);
+    try {
+      const found = await (await fetch(`/submit-data/related.json?${params}`)).json();
+      if (mine !== relatedSeq) return;
+      suggested = found;
+      renderRelated();
+    } catch {}
+  };
+  if (current === "review") showRelated();
 }
 

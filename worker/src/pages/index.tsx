@@ -21,7 +21,7 @@ import { submit } from "../submit/index";
 import { account } from "./account";
 import { spectrumPage } from "./spectrum";
 import { downloadSpectrum } from "./download";
-import { suggestSpectra } from "./suggest";
+import { relatedSpectraJson, suggestSpectra } from "./suggest";
 import { spectrumUsagePage, statsPage } from "./stats";
 import { recordPage } from "../usage";
 import { settings } from "./settings";
@@ -72,6 +72,7 @@ pages.get("/spectra", (c) => c.redirect(`/spectra/${new URL(c.req.url).search}`,
 pages.get("/spectra/:file{.+\\.md}", markdown(spectrumMarkdown));
 pages.get("/author/:file{.+\\.md}", markdown(authorMarkdown));
 pages.get("/search/spectra.json", suggestSpectra);
+pages.get("/submit-data/related.json", relatedSpectraJson);
 pages.get("/spectra/:slug/", spectrumPage);
 pages.get("/spectra/:slug/download/:format{msa|csv|json|hspy|xdi}", downloadSpectrum);
 pages.get("/spectra/:slug/usage/", spectrumUsagePage);

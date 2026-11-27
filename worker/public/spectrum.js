@@ -19,19 +19,33 @@ function downloadHref(radio, variant = null) {
 }
 const downloadName = (radio, variant = null) =>
   radio.dataset.versioned && variant ? radio.dataset.name.replace(/(\.\w+)$/, `-${variant}$1`) : radio.dataset.name;
+const checkedVersions = () => [...versionsBox.querySelectorAll(":checked")].map((box) => box.value || null);
 /** The variant codes to download: the checked versions, or the main spectrum for formats only it has. */
 function chosenVersions() {
   if (!versionsBox) return [current?.variant ?? null];
-  if (!formatRadio().dataset.versioned) return [null];
-  return [...versionsBox.querySelectorAll(":checked")].map((box) => box.value || null);
+  const radio = formatRadio();
+  // HyperSpy holds only the main spectrum, so another version ticked would download the wrong data under its name.
+  if (radio.dataset.mainOnly) {
+    const v = checkedVersions();
+    return v.length === 1 && v[0] === null ? [null] : [];
+  }
+  if (!radio.dataset.versioned) return [null];
+  return checkedVersions();
 }
 function updateDownload() {
   const radio = formatRadio();
   const chosen = chosenVersions();
   if (versionsBox) {
-    const mainOnly = !radio.dataset.versioned;
-    for (const box of versionsBox.querySelectorAll("input")) box.disabled = mainOnly;
-    document.getElementById("download-versions-hint").hidden = !mainOnly;
+    const asUploaded = !radio.dataset.versioned && !radio.dataset.mainOnly;
+    for (const box of versionsBox.querySelectorAll("input")) box.disabled = asUploaded;
+    const hint = document.getElementById("download-versions-hint");
+    const main = versionsBox.querySelector('input[value=""] + span')?.textContent;
+    hint.textContent = asUploaded
+      ? "The file as uploaded."
+      : radio.dataset.mainOnly && !chosen.length
+        ? `The HyperSpy file holds only the main spectrum. Tick only "${main}" to download it.`
+        : "";
+    hint.hidden = !hint.textContent;
   }
   const label = downloadLink.querySelector(".dl-name");
   if (chosen.length) {
