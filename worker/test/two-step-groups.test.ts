@@ -56,6 +56,13 @@ describe("defaults", () => {
     expect(await (await go("/", (await person("admin")).cookie)).text()).not.toContain(BANNER);
     expect(await (await go("/", (await person("user")).cookie)).text()).not.toContain(BANNER);
   });
+
+  it("does not apply on localhost (wrangler dev)", async () => {
+    const admin = await person("admin", { totp: false });
+    const res = await exports.default.fetch("http://localhost:8787/admin/users/", { redirect: "manual", headers: { Cookie: admin.cookie } });
+    expect(res.status).toBe(200);
+    expect(await res.text()).not.toContain("Your moderator and admin features are switched off");
+  });
 });
 
 describe("admins and moderators", () => {

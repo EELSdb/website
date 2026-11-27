@@ -231,9 +231,10 @@ export const loadUser: MiddlewareHandler<AppEnv> = async (c, next) => {
         }
       }
       // A moderator or admin whose group must use two-step sign-in, and has none, is an ordinary user everywhere until they set it up, so no
-      // check that looks at the role can be reached without it.
-      if (!has_2fa && twoStepRequired(settings, rest.role)) user = { ...user, role: "user", needs_2fa: true };
-      if (!has_2fa && user.role === "user" && twoStepRequired(settings, "user")) user.setup_required = true;
+      // check that looks at the role can be reached without it. Not on localhost (wrangler dev): Cloudflare never routes that host to the Worker.
+      const local = /(^|\.)localhost$/.test(new URL(c.req.url).hostname);
+      if (!has_2fa && !local && twoStepRequired(settings, rest.role)) user = { ...user, role: "user", needs_2fa: true };
+      if (!has_2fa && !local && user.role === "user" && twoStepRequired(settings, "user")) user.setup_required = true;
     }
   }
   c.set("user", user);
