@@ -1468,7 +1468,8 @@ form.addEventListener("submit", async (e) => {
 syncXas();
 syncInputs();
 const withError = $(".has-error", form)?.closest("section.step");
-go(withError?.dataset.step ?? (technique() ? "files" : "technique"), { focus: false });
+// A copy opens on the first step, where it says what it copied from.
+go(withError?.dataset.step ?? (technique() && !form.dataset.copied ? "files" : "technique"), { focus: false });
 for (const name of JSON.parse(form.dataset.copied ?? "[]")) (form.querySelector(`[name="${name}"]:checked`) ?? field(name))?.classList.add("prefilled");
 
 // Editing: read the spectrum's current file too, for the side panel only. It is never uploaded again or used to fill fields.

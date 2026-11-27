@@ -484,6 +484,8 @@ describe("submitting another spectrum", () => {
     expect(next).toContain('value="10.1017/S1431927616000179"');
     expect(next).toContain("Copied from the spectrum you chose");
     expect(next).not.toContain('value="Reduced film"');
+    expect(next).toContain("Copying settings from <strong>Reduced film</strong>");
+    expect(next).toContain('value="eels" required="" checked=""');
   });
 
   it("copies from someone else's spectrum only once it is published", async () => {

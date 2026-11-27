@@ -239,9 +239,10 @@ export function SubmitBlocked({ user, next }: { user: User; next: string }) {
 export function SubmitPage(props: {
   c: C; v: Values; errors: Record<string, string>; instruments: Instrument[];
   edit?: { slug: string; title: string; draft?: boolean; file?: { url: string; name: string } | null };
-  copied?: boolean; earlier?: { slug: string; title: string; formula: string | null; status: string }[];
+  copied?: { title: string; type: string }; earlier?: { slug: string; title: string; formula: string | null; status: string }[];
 }) {
   const { c, v, errors } = props;
+  const type = v.type ?? props.copied?.type;
   const siteKey = c.env.TURNSTILE_SITE_KEY;
   const choice = v.beam_energy_choice ?? "";
   const count = Object.keys(errors).length;
@@ -311,19 +312,27 @@ export function SubmitPage(props: {
           <Step id="technique">
             <div class="technique-choice" role="radiogroup" aria-label="EELS or X-ray absorption">
               <label>
-                <input type="radio" name="technique" value="eels" required checked={!!v.type && v.type !== "xrayabs"} />
+                <input type="radio" name="technique" value="eels" required checked={!!type && type !== "xrayabs"} />
                 <span><strong>EELS</strong> Electron energy-loss spectroscopy: core loss, low loss or zero loss.</span>
               </label>
               <label>
-                <input type="radio" name="technique" value="xas" required checked={v.type === "xrayabs"} />
+                <input type="radio" name="technique" value="xas" required checked={type === "xrayabs"} />
                 <span><strong>X-ray absorption</strong> NEXAFS: near-edge fine structure at core edges, up to about 3 keV.</span>
               </label>
             </div>
             {props.earlier && (
               <div class="field copy-from" data-earlier={JSON.stringify(props.earlier)}>
-                <label for="f-copy">Copy settings from another spectrum (optional)</label>
-                <input type="search" id="f-copy" autocomplete="off" placeholder="Search by name or formula" aria-describedby="h-copy" />
-                <p class="hint" id="h-copy">Fills in the reference, instrument and acquisition from one of your spectra, drafts included, or from any published spectrum.</p>
+                <label for={props.copied ? undefined : "f-copy"}>Copy settings from another spectrum (optional)</label>
+                {props.copied ? (
+                  <p class="notice info" role="status">
+                    Copying settings from <strong>{props.copied.title}</strong>. <a href="/submit-data/">Clear</a>
+                  </p>
+                ) : (
+                  <>
+                    <input type="search" id="f-copy" autocomplete="off" placeholder="Search by name or formula" aria-describedby="h-copy" />
+                    <p class="hint" id="h-copy">Fills in the reference, instrument and acquisition from one of your spectra, drafts included, or from any published spectrum.</p>
+                  </>
+                )}
               </div>
             )}
             <StepNav next="Continue" />
@@ -671,14 +680,14 @@ submit.get("/submit-data/", requireUser, async (c) => {
   const user = c.get("user")!;
   const copy = c.req.query("copy");
   const from = copy
-    ? await db.prepare("SELECT id FROM spectra WHERE slug = ? AND (status = 'published' OR (owner_id = ? AND status != 'rejected'))").bind(copy, user.id).first<number>("id")
+    ? await db.prepare("SELECT id, title, type FROM spectra WHERE slug = ? AND (status = 'published' OR (owner_id = ? AND status != 'rejected'))").bind(copy, user.id).first<{ id: number; title: string; type: string }>()
     : null;
-  const bundle = from ? await loadBundle(db, from) : null;
+  const bundle = from ? await loadBundle(db, from.id) : null;
   const { results: earlier } = await db.prepare(
     "SELECT slug, title, formula, status FROM spectra WHERE owner_id = ? AND status != 'rejected' ORDER BY created_at DESC, id DESC LIMIT 20",
   ).bind(user.id).all<{ slug: string; title: string; formula: string | null; status: string }>();
   return c.html(
-    <SubmitPage c={c} v={bundle ? sharedValues(bundle) : {}} errors={{}} instruments={await approvedInstruments(db)} copied={!!bundle} earlier={earlier} />,
+    <SubmitPage c={c} v={bundle ? sharedValues(bundle) : {}} errors={{}} instruments={await approvedInstruments(db)} copied={bundle ? from! : undefined} earlier={earlier} />,
   );
 });
 

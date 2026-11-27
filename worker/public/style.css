@@ -487,10 +487,11 @@ html:not(.js) .hist-range { display: none; }
 .filters input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
 .filters input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 
-.js .filter-actions { display: none; }
+.js #filters .filter-actions { display: none; }
 .browse > section[aria-busy="true"] :is(.table-scroll, .empty, .pager) { opacity: 0.5; }
 .chip.clear { background: transparent; color: var(--muted); }
-.filter-actions { position: sticky; bottom: 0; display: flex; gap: 0.5rem; margin: 0 -1.25rem 0 -0.25rem; padding: 0.75rem 1.25rem 1rem 0.25rem; background: var(--bg); border-top: 1px solid var(--rule); }
+.filter-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+#filters .filter-actions { position: sticky; bottom: 0; margin: 0 -1.25rem 0 -0.25rem; padding: 0.75rem 1.25rem 1rem 0.25rem; background: var(--bg); border-top: 1px solid var(--rule); }
 .result-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; align-items: center; margin: 0 0 0.75rem; min-height: 1.75rem; }
 .result-bar p { margin: 0; }
 .jump-filters { display: none; }
@@ -966,7 +967,7 @@ ul.mod-list { list-style: none; padding: 0; margin: 1.5rem 0 0; border-top: 1px 
 @media (max-width: 860px) {
   .browse, .spectrum-cols, .spectrum-intro, .stats-grid { grid-template-columns: minmax(0, 1fr); }
   .filters { position: static; max-height: none; overflow: visible; margin: 0; padding: 1.5rem 0 0; border-top: 1px solid var(--line); border-right: 0; }
-  .filter-actions { position: static; border-top: 0; margin: 0; padding: 0.25rem 0 0; }
+  #filters .filter-actions { position: static; border-top: 0; margin: 0; padding: 0.25rem 0 0; }
   .browse > section { order: -1; }
   .jump-filters { display: inline !important; }
   .plot { min-height: 280px; }
