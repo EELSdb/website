@@ -86,5 +86,5 @@ The repository does not contain the spectrum files. They live in `data/cache/` a
    ```
 
    Invite the other kept accounts later, when the site has its newsletter.
-8. Watch 404s and failed sign-ins for a few weeks. Announce the new site on HyperSpy channels. Nothing from `dev.eelsdb.eu` carries over, so ask the people who tried the form there (Adam Hitchcock among them) to submit their spectra again on the live site.
+8. Watch 404s and failed sign-ins for a few weeks. Announce the new site on HyperSpy channels. Nothing from `dev.eelsdb.eu` carries over by itself: check it for real spectra that people submitted there and copy them to the live site.
 9. Decommission the old host and rotate its credentials. DNS and `info@eelsdb.eu` mail no longer go through it. The domain stays registered at 123-reg, because Cloudflare Registrar does not offer `.eu`; only its nameservers point at Cloudflare.
