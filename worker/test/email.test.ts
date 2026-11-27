@@ -40,6 +40,26 @@ describe("sendEmail", () => {
     });
   }
 
+  it("counts sends refused for a blocked address, and starts again after one that goes through", async () => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users (id, display_name) VALUES (9910130, 'Bouncing Person')"),
+      env.DB.prepare("INSERT INTO user_emails (user_id, email, verified, is_primary) VALUES (9910130, 'gone@lab.org', 1, 1)"),
+    ]);
+    const blocked = (error: string) =>
+      ({ EMAIL_PROVIDER: "cloudflare", EMAIL_FROM: "noreply@eelsdb.eu", EMAIL: { send: async () => { throw new Error(error); } }, DB: env.DB }) as unknown as Env;
+    const row = () => env.DB.prepare("SELECT failures, first_failed_at IS NOT NULL AS started FROM user_emails WHERE user_id = 9910130").first();
+    const to = { ...email, to: "Gone@lab.org" };
+    await expect(sendEmail(blocked("E_RECIPIENT_SUPPRESSED: recipient is suppressed"), to)).rejects.toThrow();
+    await expect(sendEmail(blocked("E_RECIPIENT_SUPPRESSED: recipient is suppressed"), to)).rejects.toThrow();
+    expect(await row()).toEqual({ failures: 2, started: 1 });
+    // A failure on our side says nothing about the address.
+    await expect(sendEmail(blocked("E_SENDER_NOT_VERIFIED"), to)).rejects.toThrow();
+    expect(await row()).toEqual({ failures: 2, started: 1 });
+    await sendEmail(cloudflare([]), to);
+    expect(await row()).toEqual({ failures: 0, started: 0 });
+    await env.DB.batch([env.DB.prepare("DELETE FROM user_emails WHERE user_id = 9910130"), env.DB.prepare("DELETE FROM users WHERE id = 9910130")]);
+  });
+
   it("cloudflare provider needs EMAIL_FROM; unknown providers throw", async () => {
     await expect(sendEmail({ EMAIL_PROVIDER: "cloudflare" } as Env, email)).rejects.toThrow("EMAIL_FROM");
     await expect(sendEmail({ EMAIL_PROVIDER: "x" } as Env, email)).rejects.toThrow("not implemented");

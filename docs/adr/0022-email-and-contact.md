@@ -20,6 +20,12 @@ Several features send email: email links, address confirmation, account-change n
 - The `cloudflare` provider sends at most 3,000 emails in 30 days and 1,000 in one day, counted in `rate_events`. Workers Paid includes 3,000 emails a month, so email never costs extra, even when bots use many IPs and addresses. The daily cap stops bots from using up the month in one day. It still lets a burst through, such as the cut-over email to the kept accounts. Over the cap, `sendEmail` logs an error, sends nothing and returns `false`, and the request carries on.
 - The binding calls the reply-to field `replyTo`. The REST API calls it `reply_to`.
 
+### Bounces
+
+- Cloudflare keeps a suppression list per sending domain and adds addresses to it by itself: for good after a hard bounce for a mailbox or domain that does not exist, or after a spam complaint; for 7 days after another hard bounce; for 24 hours after a soft bounce. It never sends to a blocked address, so bounces cannot pile up against the sending reputation of `eelsdb.eu`.
+- A send to a blocked address throws `E_RECIPIENT_SUPPRESSED` ("Drop suppressed recipients" stays off, so the error reaches us). The error does not say how long the block lasts. `sendEmail` counts these refusals on the address (`user_emails.failures`, and `first_failed_at` for when the run began) and resets both after a send that goes through. A failure on our side, such as a sender that is not set up, is not counted.
+- Planned, with the cut-over: the Worker consumes the `message.bounced` and `message.complained` events of Email Sending from a Cloudflare Queue subscribed to `eelsdb.eu`. Only a bounce with `bounce.type` "hard" and classification "permanent_failure", or a complaint, marks the address undeliverable at once. Counted refusals mark it after 3 that span at least 30 days. An undeliverable address keeps its place on the account, but the author page hides **Contact**, the digest skips it, and a banner asks the owner to confirm a working address; a complaint also turns the digest off. The mark clears when the owner confirms the address again or adds another, or when a later send to it goes through.
+
 ### Contact form
 
 - The form at `/contact/` (`worker/src/contact.tsx`) asks for a name, an email address to reply to, a topic from a fixed list and a message. When the user is signed in, the form prefills the fields.

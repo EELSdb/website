@@ -45,15 +45,22 @@ export async function sendEmail(env: Env, { footer = FOOTER, reserve = { day: 0,
       console.error(`[email] cap of ${EMAILS_PER_DAY} a day or ${EMAILS_PER_30_DAYS} in 30 days reached, not sent: ${JSON.stringify(message.subject)}`);
       return false;
     }
-    await env.EMAIL.send({
-      from: { email: env.EMAIL_FROM, name: "EELSdb" },
-      to: message.to,
-      subject: message.subject,
-      text: message.text,
-      ...(message.html && { html: message.html }),
-      ...(message.headers && { headers: message.headers }),
-      ...(message.replyTo && { replyTo: message.replyTo }),
-    });
+    try {
+      await env.EMAIL.send({
+        from: { email: env.EMAIL_FROM, name: "EELSdb" },
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        ...(message.html && { html: message.html }),
+        ...(message.headers && { headers: message.headers }),
+        ...(message.replyTo && { replyTo: message.replyTo }),
+      });
+    } catch (e) {
+      // The error does not say whether the block is for a day or for good, so it is only counted (ADR 0022).
+      if (String(e).includes("E_RECIPIENT_SUPPRESSED")) await countFailure(env.DB, message.to);
+      throw e;
+    }
+    await env.DB.prepare("UPDATE user_emails SET failures = 0, first_failed_at = NULL WHERE email = ? COLLATE NOCASE AND failures > 0").bind(message.to).run();
     return true;
   }
   if (provider !== "log") throw new Error(`Email provider '${provider}' is not implemented`);
@@ -61,3 +68,6 @@ export async function sendEmail(env: Env, { footer = FOOTER, reserve = { day: 0,
   console.log(`[email] to=${message.to} subject=${JSON.stringify(message.subject)}\n${message.text}`);
   return true;
 }
+
+const countFailure = (db: D1Database, to: string) =>
+  db.prepare("UPDATE user_emails SET failures = failures + 1, first_failed_at = COALESCE(first_failed_at, datetime('now')) WHERE email = ? COLLATE NOCASE").bind(to).run();
