@@ -5,7 +5,7 @@ import { ListQuery } from "../api/v2-schema";
 import { majorEdges, previews, type Preview } from "../preview";
 import NAMES from "../element-names.json";
 import { ELEMENTS } from "../elements";
-import { EdgeName, Formula, Layout, TYPE_NAMES, TypeBadge, fmt } from "./layout";
+import { EdgeName, Formula, Layout, TYPE_CHIP_NAMES, TYPE_NAMES, TypeBadge, fmt } from "./layout";
 
 const PER_PAGE = 50;
 const ELEMENT_NAMES: Record<string, string> = NAMES;
@@ -302,7 +302,7 @@ export async function browsePage(c: Context<AppEnv>) {
             <fieldset>
               <legend>Type</legend>
               <div class="toggles">
-                {Object.entries(TYPE_NAMES).map(([code, name]) => (
+                {Object.entries(TYPE_CHIP_NAMES).map(([code, name]) => (
                   <label>
                     <input type="checkbox" name="type" value={code} checked={!types.size || types.has(code)} />
                     <span class={`type type-${code}`}>{name}</span>

@@ -164,11 +164,11 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
               <input type="hidden" name="next" value={`${pageUrl("emails")}?notice=email-summary#email-summaries`} />
               <input type="hidden" name="on" value="0" />
               <label class="check"><input type="checkbox" name="on" value="1" checked={!!user.email_summary} /> Email me a summary of new spectra and news</label>
-              <p class="hint">At most one email a month, sent to {emailSummaryAddress} and only when something new was published. Every summary email has a one-click unsubscribe link.</p>
+              <p class="hint">At most one email a month, sent to {emailSummaryAddress} and only when something new was published. Every summary email has a one-click unsubscribe link. <a href="/email-summaries/">See past summary emails</a>.</p>
               <div><button class="button secondary" type="submit">Save</button></div>
             </form>
           ) : (
-            <p class="hint">Summary emails need a confirmed email address that receives mail. Add or confirm one above to turn them on.</p>
+            <p class="hint">Summary emails need a confirmed email address that receives mail. Add or confirm one above to turn them on. <a href="/email-summaries/">See past summary emails</a>.</p>
           )}
         </section>
 </>

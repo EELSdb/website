@@ -370,6 +370,9 @@ export const TYPE_NAMES: Record<string, string> = {
   xrayabs: "X-ray absorption (NEXAFS)",
 };
 
+/** For filter chips, where the other types beside it make "absorption" redundant and the full name wraps. */
+export const TYPE_CHIP_NAMES: Record<string, string> = { ...TYPE_NAMES, xrayabs: "X-ray (NEXAFS)" };
+
 export const TypeBadge = (props: { type: string; boxed?: boolean }) => (
   <span class={`type type-${props.type}${props.boxed ? " type-boxed" : ""}`}>{TYPE_NAMES[props.type] ?? props.type}</span>
 );

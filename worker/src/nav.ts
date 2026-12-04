@@ -12,6 +12,7 @@ export const ABOUT_NAV = [
   ["/docs/about/citation/", "How to cite"],
   ["/moderators/", "Moderators"],
   ["/stats/", "Statistics"],
+  ["/email-summaries/", "Email summaries"],
   ["/docs/about/logo/", "Logo and colours"],
   ["/contact/", "Contact"],
 ] as const;

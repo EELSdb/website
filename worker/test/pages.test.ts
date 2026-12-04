@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { htmlToMarkdown } from "../src/pages/markdown";
 import { xdiEdge } from "../src/pages/download";
 import { sessionFor } from "./helpers/session";
+import { ABOUT_NAV } from "../src/nav";
 
 const page = async (path: string) => {
   const res = await exports.default.fetch(`https://eelsdb.eu${path}`, { redirect: "manual" });
@@ -79,7 +80,7 @@ describe("pages", () => {
       expect(button, path).toContain("current");
       expect(button).toContain('aria-expanded="false"');
       const id = button.match(/aria-controls="([^"]+)"/)?.[1];
-      expect(html).toMatch(new RegExp(`<ul class="drop-panel" id="${id}">(<li><a href="[^"]+"[^>]*>[^<]+</a></li>){6}</ul>`));
+      expect(html).toMatch(new RegExp(`<ul class="drop-panel" id="${id}">(<li><a href="[^"]+"[^>]*>[^<]+</a></li>){${ABOUT_NAV.length}}</ul>`));
       expect(html).toContain(`<li><a href="${path}" aria-current="page">`);
     }
     const browse = (await page("/spectra/")).html;

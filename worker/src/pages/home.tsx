@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { raw } from "hono/html";
 import { GRAVATAR_EMAIL_SQL, avatarUrl, type AppEnv } from "../auth";
 import NAMES from "../element-names.json";
-import { Avatar as SharedAvatar, EdgeName, Formula, Layout, TYPE_NAMES, plainName } from "./layout";
+import { Avatar as SharedAvatar, EdgeName, Formula, Layout, TYPE_CHIP_NAMES, TYPE_NAMES, plainName } from "./layout";
 import { HERO_LOGO_SVG } from "./logo";
 import { HyperSpySnippet } from "./snippet";
 import { jsonLdScript, schemaOrgCatalog } from "../api/metadata";
@@ -181,20 +181,20 @@ export async function homePage(c: Context<AppEnv>) {
               </form>
             </li>
             <li>
-              <a class="way" href="#elements"><h2>Browse by element</h2><p>Pick an element on the periodic table to see every spectrum that contains it.</p>{GO}</a>
+              <a class="way" href="/submit-data/"><h2>Share your own spectra</h2><p>Upload a file in your browser. Your name stays on every spectrum you share.</p>{GO}</a>
             </li>
             <li class="way-types">
               <a class="way" href="/spectra/"><h2>Browse by type of spectrum</h2><p>All spectra, or one kind at a time:</p>{GO}</a>
               <ul class="types">
                 {TYPE_ORDER.map((t) => (
                   <li>
-                    <a class="tf" href={`/spectra/?type=${t}`}><span class={`dot t-${t}`}></span>{TYPE_NAMES[t]}</a>
+                    <a class="tf" href={`/spectra/?type=${t}`}><span class={`dot t-${t}`}></span>{TYPE_CHIP_NAMES[t]}</a>
                   </li>
                 ))}
               </ul>
             </li>
             <li>
-              <a class="way" href="/submit-data/"><h2>Share your own spectra</h2><p>Upload a file in your browser. Your name stays on every spectrum you share.</p>{GO}</a>
+              <a class="way" href="/email-summaries/"><h2>Sign up to get updates</h2><p>An email summary of new spectra and news, at most once a month.</p>{GO}</a>
             </li>
           </ul>
         </div>
@@ -244,7 +244,7 @@ export async function homePage(c: Context<AppEnv>) {
           <div class="pt-gap" style="grid-row:1/4;grid-column:3/13">
             <div class="type-filter" role="group" aria-label="Show spectrum types">
               {TYPE_ORDER.map((t) => (
-                <button type="button" class="tf" data-type={t} aria-pressed="true"><span class={`dot t-${t}`}></span>{TYPE_NAMES[t]}</button>
+                <button type="button" class="tf" data-type={t} aria-pressed="true"><span class={`dot t-${t}`}></span>{TYPE_CHIP_NAMES[t]}</button>
               ))}
             </div>
           </div>
