@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { raw } from "hono/html";
 import { PROVIDERS, accountsLockedOut, methodsFrom, requireUser, signInAgainUrl, signedInRecently, wayInSql, type AppEnv } from "./auth";
 import { hasTwoStep } from "./totp";
-import { EXPORT_KEY, fileHeaders } from "./files";
+import { fileHeaders } from "./files";
 import { isModerator } from "./instruments";
 import { variantLabel } from "./submit/form";
 import { DEFAULT_LICENCE, licenceOf } from "./api/metadata";
@@ -76,16 +76,6 @@ admin.get("/admin/", async (c) => {
         </ul>
       ) : (
         <p class="muted">Nothing to review.</p>
-      )}
-      {user.role === "admin" && (
-        <>
-          <h2>Bulk download</h2>
-          <form method="post" action="/admin/exports/" enctype="multipart/form-data" class="inline-form">
-            <input type="file" name="file" accept=".zip" aria-label="Archive made by python/export.py" required />
-            <button class="button secondary" type="submit">Upload</button>
-          </form>
-          <p class="hint">The zip made by <code>uv run python/export.py</code>. It replaces the one on the <a href="/downloads/">bulk download</a> page.</p>
-        </>
       )}
       {recent.length > 0 && (
         <>
@@ -584,18 +574,6 @@ admin.post("/admin/submissions/:id/processed/", async (c) => {
   if (files.some(([, f]) => f.size > MAX_FILE_BYTES)) return c.json({ message: "A processed file is too large." }, 400);
   await storeProcessed(c.env, d, files, record);
   return c.json({ ok: true });
-});
-
-admin.post("/admin/exports/", async (c) => {
-  if (c.get("user")!.role !== "admin") return c.text("Only admins can upload the bulk download.", 403);
-  const file = (await c.req.parseBody()).file;
-  const bytes = file instanceof File ? new Uint8Array(await file.arrayBuffer()) : null;
-  if (!bytes || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return c.text("Please choose the zip file made by python/export.py.", 400);
-  await c.env.FILES.put(EXPORT_KEY, bytes, {
-    httpMetadata: { contentType: "application/zip", contentDisposition: 'attachment; filename="eelsdb-spectra.zip"' },
-    customMetadata: { uploaded_by: String(c.get("user")!.id) },
-  });
-  return c.redirect("/downloads/");
 });
 
 admin.get("/admin/submissions/:id/files/:role/", async (c) => {

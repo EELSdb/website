@@ -66,4 +66,3 @@ export async function serveFile(c: Context<AppEnv>) {
   return new Response(object.body, { headers });
 }
 
-export const EXPORT_KEY = "exports/eelsdb-spectra.zip";

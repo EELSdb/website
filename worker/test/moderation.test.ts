@@ -260,27 +260,3 @@ describe("roles", () => {
     expect((await form("/admin/users/6300008/", adminCookie, { role: "user" })).status).toBe(400);
   });
 });
-
-describe("bulk export", () => {
-  it("is uploaded by admins and offered on the Downloads page", async () => {
-    expect(await (await page("/downloads/")).text()).toContain("has not been made yet");
-    const adminCookie = await sessionFor({ id: 6300010, display_name: "Export Admin", role: "admin" }, { email: true });
-    const modCookie = await sessionFor({ id: 6300011, display_name: "Export Mod", role: "moderator" }, { email: true });
-    const zip = new Uint8Array(64).fill(1);
-    zip.set([0x50, 0x4b, 3, 4]);
-    const upload = (cookie: string, bytes: Uint8Array) => {
-      const fd = new FormData();
-      fd.append("file", new File([bytes], "eelsdb-spectra.zip"));
-      return post("/admin/exports/", cookie, fd);
-    };
-    expect(await (await page("/admin/", adminCookie)).text()).toContain('action="/admin/exports/"');
-    expect(await (await page("/admin/", modCookie)).text()).not.toContain('action="/admin/exports/"');
-    expect((await upload(modCookie, zip)).status).toBe(403);
-    expect((await upload(adminCookie, new Uint8Array(64))).status).toBe(400);
-    expect((await upload(adminCookie, zip)).headers.get("location")).toBe("/downloads/");
-    expect(await (await page("/downloads/")).text()).toContain("Download eelsdb-spectra.zip");
-    const file = await page("/exports/eelsdb-spectra.zip");
-    expect(file.headers.get("content-type")).toBe("application/zip");
-    expect(new Uint8Array(await file.arrayBuffer())).toEqual(zip);
-  });
-});

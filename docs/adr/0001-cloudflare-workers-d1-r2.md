@@ -36,7 +36,7 @@ The new site has these requirements:
 - Heavy work stays out of the request path:
   - Old WordPress password checks use a lot of CPU. They sit behind a flag, and the Worker rehashes each password on first use ([ADR 0018](/docs/adr/0018-sign-in/)).
   - The project does not need server-side HyperSpy, because Python runs in the browser ([ADR 0002](/docs/adr/0002-no-server-side-python/)).
-  - A process outside Cloudflare builds the bulk zip ([ADR 0027](/docs/adr/0027-bulk-download/)).
+  - A GitHub Actions job builds the bulk download outside Cloudflare ([ADR 0027](/docs/adr/0027-bulk-download/)).
 - Email uses Cloudflare Email Service, behind a provider switch with a "log" default, so local development sends nothing ([ADR 0022](/docs/adr/0022-email-and-contact/)).
 - A cron trigger runs a daily clean-up of old drafts, old contact messages and old `rate_events` rows.
 - Some text is prebuilt with production links: the docs, `llms.txt`, the API v1 OpenAPI file and the migrated API v1 records. On any other address the Worker rewrites `https://eelsdb.eu` and `https://api.eelsdb.eu` in them as it serves them, which is why `robots.txt`, `llms.txt` and `/docs/*` are in `assets.run_worker_first`. Off production the Worker also asks search engines not to index anything (`robots.txt` disallows all, and responses carry `X-Robots-Tag: noindex`).

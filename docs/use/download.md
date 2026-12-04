@@ -34,13 +34,14 @@ If a spectrum has processed versions, such as oscillator strength, the download 
 
 ## Download everything
 
-The [bulk download](/downloads/) page has one zip file with:
+The [bulk download](/downloads/) page links to one zip file with:
 
-- every public spectrum file;
+- a folder for each public spectrum, with its files and its metadata;
 - the metadata of all spectra, in the [API v2](/docs/use/api/) format, as `metadata.json`;
 - a README with the licence and the citation.
 
-The page shows the size of the archive and the date it was made.
+The zip comes from GitHub: it is the [eelsdb-spectra](https://github.com/EELSdb/eelsdb-spectra) repository, which a daily job updates from EELSdb.
+To keep a copy up to date, clone the repository and run `git pull`: it fetches only the spectra that changed.
 To get only some spectra, use the [API](/docs/use/api/) instead.
 
 ## What the licence lets you do

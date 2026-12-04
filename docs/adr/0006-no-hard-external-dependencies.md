@@ -19,12 +19,12 @@ EELSdb works on its own. It never waits for, or breaks because of, any of these:
 
 Integrations are small and opt-in, for users and for other projects. Requests to the HyperSpy maintainers stay small and easy to decline.
 
-The bulk download of the site is the archive. Mirrors are extras.
+The site and its API v2 are the source of every spectrum. The bulk download is GitHub's zip of the data mirror ([ADR 0027](/docs/adr/0027-bulk-download/)). If GitHub goes away, `python/export.py` builds the same files from API v2 on any machine.
 
 ## Consequences
 
 - We design each feature that needs an outside service so that nothing happens and nothing breaks without the credentials or the service. For example, email has a "log" provider. If the public ORCID email lookup fails, the account has no address.
-- The GitHub data backup follows this rule ([ADR 0035](/docs/adr/0035-github-data-backup/)).
+- The GitHub data mirror follows this rule ([ADR 0035](/docs/adr/0035-github-data-backup/)). If it stops, the site and API keep working, and only the bulk download goes stale.
 - Any DOI integration must follow this rule too. The research below covers DataCite.
 
 ## Research: minting DOIs with DataCite (2026-10-21)

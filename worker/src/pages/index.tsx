@@ -8,7 +8,7 @@ import { MODIFIED_SQL, isoTime } from "../api/dates";
 import { SITE } from "../api/format";
 import { IS_DEVELOPMENT, IS_PRODUCTION, localise } from "../site";
 import { xml } from "../api/metadata";
-import { EXPORT_KEY, serveFile } from "../files";
+import { serveFile } from "../files";
 import { browsePage } from "./browse";
 import { Avatar, Formula, Layout, TYPE_NAMES, TypeBadge, devBanner, staffPages } from "./layout";
 import { homePage } from "./home";
@@ -81,38 +81,27 @@ pages.get("/wp-content/uploads/*", serveFile);
 pages.get("/files/*", serveFile);
 pages.get("/submissions/*", serveFile);
 
-pages.get(`/${EXPORT_KEY}`, async (c) => {
-  const object = await c.env.FILES.get(EXPORT_KEY);
-  if (!object) return c.notFound();
-  const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("ETag", object.httpEtag);
-  headers.set("Cache-Control", "public, max-age=3600");
-  return new Response(object.body, { headers });
-});
-
 pages.get("/stats/", statsPage);
 
-pages.get("/downloads/", async (c) => {
-  const head = await c.env.FILES.head(EXPORT_KEY);
-  return c.html(
+const MIRROR = "https://github.com/EELSdb/eelsdb-spectra";
+
+pages.get("/downloads/", (c) =>
+  c.html(
     <Layout user={c.get("user")} title="Bulk download" path="/downloads/" card="page/downloads">
       <div class="prose">
         <h1>Bulk download</h1>
         <p>
-          One zip file with every public spectrum: the data files, all metadata in the <a href="/docs/api/v2/">API v2</a> format (including where
-          each acquisition value came from), and a README with the licence and how to cite.
+          Every public spectrum in one zip file: the data files, all metadata in the <a href="/docs/api/v2/">API v2</a> format (including where
+          each acquisition value came from), and a README with the licence and how to cite. The files are a copy in the{" "}
+          <a href={MIRROR}>eelsdb-spectra</a> repository on GitHub, updated every day.
         </p>
-        {head ? (
-          <p class="download-row">
-            <a class="button" href={`/${EXPORT_KEY}`}>Download eelsdb-spectra.zip</a>
-            <span class="muted small">
-              {(head.size / 1e6).toFixed(1)} MB, made {head.uploaded.toISOString().slice(0, 10)}
-            </span>
-          </p>
-        ) : (
-          <p class="notice info">The archive has not been made yet.</p>
-        )}
+        <p class="download-row">
+          <a class="button" href={`${MIRROR}/archive/refs/heads/main.zip`}>Download the zip from GitHub</a>
+        </p>
+        <p>
+          To keep a copy up to date, clone the repository (<code>git clone {MIRROR}.git</code>) and run <code>git pull</code> now and then: it fetches
+          only the spectra that changed.
+        </p>
         <p>
           Most spectra are open data, under the <a href="https://opendatacommons.org/licenses/odbl/">Open Database License (ODbL)</a>. Please cite the contributors'
           papers and the EELS Data Base (<a href="/docs/about/citation/">how to cite</a>). To fetch selected spectra instead, use the{" "}
@@ -120,8 +109,8 @@ pages.get("/downloads/", async (c) => {
         </p>
       </div>
     </Layout>,
-  );
-});
+  ),
+);
 
 // Old addresses of pages that the docs site (docs-site/) now serves. A fragment such as /about/#cite survives
 // the redirect, and the docs About page forwards #cite and #logo to their own pages.

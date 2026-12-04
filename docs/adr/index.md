@@ -35,9 +35,9 @@ These records explain the main design decisions in EELSdb. Each record gives the
 | [0025. HSPY files](/docs/adr/0025-hspy-files/) | Every spectrum has an HSPY file, which RosettaSciIO writes without HyperSpy. |
 | [0040. X-ray absorption file formats](/docs/adr/0040-x-ray-absorption-formats/) | EELSdb reads the common XAS file formats in the browser, and offers X-ray absorption spectra as XDI instead of the EELS formats. |
 | [0026. Metadata harvesting](/docs/adr/0026-metadata-harvesting/) | EELSdb serves OAI-PMH, DCAT-AP and schema.org metadata, with page URLs as identifiers. |
-| [0027. Bulk download](/docs/adr/0027-bulk-download/) | A script outside Cloudflare builds the bulk download from API v2. |
+| [0027. Bulk download](/docs/adr/0027-bulk-download/) | The bulk download is GitHub's zip of the data mirror. The site stores and serves no archive. |
 | [0028. Access for AI agents](/docs/adr/0028-agent-facing-surface/) | AI agents read EELSdb through llms.txt, Markdown pages and a skill, without an MCP server. |
-| [0035. GitHub data backup](/docs/adr/0035-github-data-backup/) | A GitHub repository holds a copy of every published spectrum as plain files. |
+| [0035. GitHub data backup](/docs/adr/0035-github-data-backup/) | A GitHub repository holds a daily copy of every published spectrum as plain files. Its zip is the bulk download. |
 | [0037. Usage analytics](/docs/adr/0037-usage-analytics/) | Workers Logs, an Analytics Engine count of page loads, API calls, downloads and requests for the files for AI agents, a daily copy into D1 for the statistics page, and Cloudflare Web Analytics for visitors, with no IP addresses or cookies. |
 
 ## Contributing data

@@ -29,8 +29,8 @@ Python never runs in the Worker. It runs in two places:
    - downloading and analysing legacy files
    - building the D1 seed
    - importing Corex
+   - building the GitHub data mirror, which a daily GitHub Actions job also runs ([ADR 0035](/docs/adr/0035-github-data-backup/))
    - writing HSPY files for seeded spectra
-   - building the bulk download
    - recording reference fixtures for tests.
 
 The code has this layout:

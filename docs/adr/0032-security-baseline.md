@@ -28,7 +28,7 @@ This record lists the rules that the code must follow. The rules come from secur
 - Never store or serve the Content-Type that the client sends. Derive it from the extension.
 - Serve user files as attachments with `Content-Security-Policy: sandbox; default-src 'none'` and `nosniff`. A `.txt` upload caused a stored XSS.
 - Non-Latin-1 names in `Content-Disposition` cause an exception. Use `filename*=UTF-8''`.
-- Zip exports use basenames, to prevent zip-slip.
+- The data mirror names files by their stored basenames, never the uploader's names, to prevent path traversal.
 - The code sanitises R2 keys.
 
 ### Input

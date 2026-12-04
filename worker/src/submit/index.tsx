@@ -187,6 +187,10 @@ export function LicenceAgreement(props: { licence: string | null; lead: string; 
           <a href="/contact/">contact the administrators</a> before you submit; they can agree another open licence with you.
         </p>
       )}
+      <p class="hint">
+        EELSdb also copies published spectra to a public <a href="https://github.com/EELSdb/eelsdb-spectra">GitHub repository</a>. Its history keeps a
+        spectrum even if it is later removed from EELSdb.
+      </p>
     </>
   );
 }
