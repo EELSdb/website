@@ -186,17 +186,17 @@
       },
       "edge": {
         "role": "secondary",
-        "displayName": "Edge Ochre",
-        "canonical": "light-dark(oklch(0.60 0.11 65), oklch(0.78 0.10 72))",
+        "displayName": "Edge Gold",
+        "canonical": "light-dark(oklch(0.60 0.12 85), oklch(0.82 0.12 90))",
         "tonalRamp": [
-          "oklch(0.15 0.110 65)",
-          "oklch(0.26 0.110 65)",
-          "oklch(0.38 0.110 65)",
-          "oklch(0.49 0.110 65)",
-          "oklch(0.61 0.110 65)",
-          "oklch(0.72 0.110 65)",
-          "oklch(0.84 0.110 65)",
-          "oklch(0.95 0.110 65)"
+          "oklch(0.15 0.120 85)",
+          "oklch(0.26 0.120 85)",
+          "oklch(0.38 0.120 85)",
+          "oklch(0.49 0.120 85)",
+          "oklch(0.61 0.120 85)",
+          "oklch(0.72 0.120 85)",
+          "oklch(0.84 0.120 85)",
+          "oklch(0.95 0.120 85)"
         ]
       },
       "note": {
@@ -216,17 +216,17 @@
       },
       "danger": {
         "role": "neutral",
-        "displayName": "Error Red",
-        "canonical": "light-dark(oklch(0.50 0.15 28), oklch(0.76 0.12 28))",
+        "displayName": "Error Crimson",
+        "canonical": "light-dark(oklch(0.52 0.19 18), oklch(0.76 0.13 18))",
         "tonalRamp": [
-          "oklch(0.15 0.150 28)",
-          "oklch(0.26 0.150 28)",
-          "oklch(0.38 0.150 28)",
-          "oklch(0.49 0.150 28)",
-          "oklch(0.61 0.150 28)",
-          "oklch(0.72 0.150 28)",
-          "oklch(0.84 0.150 28)",
-          "oklch(0.95 0.150 28)"
+          "oklch(0.15 0.190 18)",
+          "oklch(0.26 0.190 18)",
+          "oklch(0.38 0.190 18)",
+          "oklch(0.49 0.190 18)",
+          "oklch(0.61 0.190 18)",
+          "oklch(0.72 0.190 18)",
+          "oklch(0.84 0.190 18)",
+          "oklch(0.95 0.190 18)"
         ]
       },
       "type-coreloss": {

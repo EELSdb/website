@@ -129,7 +129,9 @@ def main() -> None:
     for variant, c in COLOURS.items():
         write(f"eelsdb-logo-{variant}", svg("6.97 7.4 442.26 173.23", full, c))
         write(f"eelsdb-logo-compact-{variant}", svg("6.97 7.4 519.94 149.8", compact, c))
-    write("eelsdb-mark", (ROOT / "worker/public/favicon.svg").read_text(), width=1024)
+    # The favicon follows the OS theme; the downloadable mark stays the light version.
+    mark = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^}]*\})*\}", "", (ROOT / "worker/public/favicon.svg").read_text())
+    write("eelsdb-mark", mark, width=1024)
 
 
 if __name__ == "__main__":

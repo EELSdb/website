@@ -20,7 +20,7 @@ const C = {
   rule: "#eeeae4",
   accent: "#345b80",
   plot: "#305880",
-  edge: "#ad7130",
+  edge: "#a1790c",
   coreloss: "#2769b7",
   lowloss: "#cf7b00",
   xrayabs: "#1f8d54",

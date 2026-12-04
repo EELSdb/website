@@ -98,9 +98,8 @@ pre {
 }
 .nav-search { position: relative; display: flex; align-items: center; }
 .nav-search svg { position: absolute; left: 0.6rem; width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
-.site-header .nav-search input { width: 13rem; font: inherit; font-size: 0.9rem; padding: 0.3rem 0.6rem 0.3rem 1.95rem; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+.site-header .nav-search input { width: 13rem; font-size: 0.9rem; padding: 0.3rem 0.6rem 0.3rem 1.95rem; }
 .nav-search input::placeholder { color: var(--muted); }
-.nav-search input:hover { border-color: var(--muted); }
 :is(.theme-toggle, .menu-toggle) { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
 .theme-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .to-light, :root[data-theme="dark"] .to-dark { display: none; }
@@ -207,9 +206,8 @@ main { flex: 1; padding-bottom: 4rem; }
 .ways .types { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: -0.4rem 0 0; padding: 0 0.25rem 1.05rem; }
 .ways .types a:hover { text-decoration: none; }
 .home .search { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
-.home .search input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.5rem 0.7rem; }
+.home .search input { flex: 1; padding: 0.5rem 0.7rem; }
 .home .search input::placeholder { color: var(--muted); }
-.home .search input:hover { border-color: var(--muted); }
 .home .search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .home .search .button { font: inherit; font-weight: 600; }
 .way { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; padding: 0.85rem 0.25rem 0.9rem; color: var(--ink); }
@@ -385,15 +383,16 @@ a.el:hover { box-shadow: 0 0 0 2px var(--ink); z-index: 1; }
 }
 
 /* Forms */
-input, select, button { font: inherit; color: inherit; }
-input[type="text"], input[type="search"], input[type="number"], input[type="date"], select {
-  background: var(--surface);
+input, select, textarea, button { font: inherit; color: inherit; }
+input:is([type="text"], [type="search"], [type="number"], [type="date"], [type="email"], [type="password"], [type="url"]), select, textarea {
+  background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 0.45rem 0.6rem;
   min-width: 0;
 }
-input:hover, select:hover { border-color: var(--muted); }
+:is(input, select, textarea):hover { border-color: var(--muted); }
+:is(input, select, textarea)[aria-invalid="true"], .has-error :is(input, select, textarea) { border-color: var(--danger); }
 /* The native chevron sits flush against the edge; this one is drawn from the palette with room around it. */
 select:not([multiple]) {
   appearance: none;
@@ -578,7 +577,7 @@ td.formula-cell { white-space: nowrap; }
 .pager { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 1rem; align-items: center; }
 .pager a, .pager span { padding: 0.25rem 0.65rem; border-radius: 4px; text-decoration: none; color: var(--ink); }
 .pager a:hover { background: var(--sunken); }
-.pager [aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.pager [aria-current], .choice-buttons input:checked + span, .segmented input:checked + span { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
 .empty { padding: 2rem 1rem; text-align: center; color: var(--muted); }
 
 /* Spectrum */
@@ -597,8 +596,6 @@ td.formula-cell { white-space: nowrap; }
 .auth-form .auth-lede { margin-bottom: 0.25rem; }
 .auth .field { margin: 0; }
 .auth .field input { width: 100%; padding: 0.55rem 0.7rem; }
-.auth .field input:hover { border-color: var(--muted); }
-.auth .field input[aria-invalid="true"] { border-color: var(--danger); }
 /* The link sits beside the label but after the input in the source, so Tab reaches the input first. */
 .field.label-aside { grid-template-columns: 1fr auto; column-gap: 1rem; align-items: baseline; }
 .field.label-aside > * { grid-column: 1 / -1; }
@@ -625,10 +622,9 @@ summary .last-used { position: static; display: inline-block; margin-left: 0.5re
   .auth { margin-top: 1.5rem; }
   .auth-panel { padding: 1.5rem 1.25rem 1.25rem; }
 }
-input[type="password"], input[type="email"] { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.45rem 0.6rem; min-width: 0; }
 .inline-form { display: flex; gap: 0.5rem; flex-wrap: wrap; max-width: 36rem; }
 .inline-form input { flex: 1 1 16rem; }
-.cal-table input, .cal-table select { width: 100%; min-width: 5rem; background-color: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.3rem 0.4rem; }
+.cal-table input, .cal-table select { width: 100%; min-width: 5rem; padding: 0.3rem 0.4rem; }
 .cal-table select { min-width: 9rem; }
 .byline { color: var(--muted); margin: 0.35rem 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
 .byline .formula { color: var(--ink); }
@@ -768,7 +764,7 @@ dialog {
   width: min(42rem, 100% - 2rem);
   padding: 1.25rem 1.5rem 1.5rem;
 }
-dialog::backdrop, .save-plot::backdrop { background: rgb(20 15 10 / 0.45); }
+dialog::backdrop, .save-plot::backdrop { background: var(--backdrop); }
 dialog h2 { margin-top: 0; }
 .cite-block { position: relative; margin-top: 1rem; }
 .cite-text, .cite-block pre { background: var(--sunken); border: 0; border-radius: 6px; margin: 0; padding: 0.9rem 6.5rem 0.9rem 1rem; }
@@ -784,8 +780,7 @@ dialog h2 { margin-top: 0; }
 .cite-bib .cite-block { margin-top: 0.6rem; }
 .download-formats { border: 0; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
 .download-formats legend { font-weight: 600; margin-bottom: 0.4rem; padding: 0; }
-.download-formats label { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.5rem 0.75rem; border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
-.download-formats label:has(:checked) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.download-formats label { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
 .download-formats input { accent-color: var(--accent); margin: 0; flex: none; }
 .download-formats label:has(:disabled) { opacity: 0.55; cursor: not-allowed; }
 .dialog-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1.5rem; flex-wrap: wrap; }
@@ -1174,18 +1169,9 @@ html:not(.js) [data-back], html:not(.js) [data-next] { display: none; }
 .final-checks h3 { margin-top: 0; }
 .field { display: grid; gap: 0.3rem; align-content: start; margin: 0 0 1rem; border: 0; padding: 0; min-width: 0; }
 .field > label, .field > legend { font-size: 0.85rem; font-weight: 600; color: var(--ink); padding: 0; }
-.field input[type="text"], .related input[type="text"], .field input[type="number"], .field input[type="url"], .field select, .field textarea {
-  width: 100%;
-  background-color: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0.45rem 0.6rem;
-  font: inherit;
-  color: inherit;
-}
+.field input[type="text"], .related input[type="text"], .field input[type="number"], .field input[type="url"], .field select, .field textarea { width: 100%; }
 .field textarea { resize: vertical; }
 :is(.field, .cal-table) select:not([multiple]) { padding-right: 2rem; }
-.field textarea:hover { border-color: var(--muted); }
 .field input[type="file"] { font-size: 0.9rem; }
 input[type="file"]::file-selector-button {
   font: inherit;
@@ -1214,7 +1200,6 @@ input[type="file"]::file-selector-button:hover { background: var(--surface); bor
 .formula-warning { display: grid; gap: 0.15rem; margin: 0; font-size: 0.85rem; color: var(--note); }
 .formula-warning .hint { color: var(--muted); }
 .error { margin: 0; font-size: 0.85rem; color: var(--danger); font-weight: 600; }
-.has-error input, .has-error select, .has-error textarea { border-color: var(--danger); }
 .error-summary { border-color: var(--danger); background: color-mix(in oklab, var(--danger) 11%, var(--bg)); margin-bottom: 1rem; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.25rem; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.25rem; }
@@ -1237,7 +1222,7 @@ input[type="file"]::file-selector-button:hover { background: var(--surface); bor
   font-variant-numeric: tabular-nums;
 }
 .choice-buttons span:hover { border-color: var(--muted); }
-.choice-buttons input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.choice-buttons input:checked + span { border-color: var(--accent); }
 .choice-buttons input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .checks-row { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin-bottom: 0.5rem; }
 .provenance { font-style: italic; }
@@ -1308,9 +1293,9 @@ input[type="file"]::file-selector-button:hover { background: var(--surface); bor
 .picture-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; max-width: 40rem; }
 .picture-option { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.35rem; padding: 1rem 0.9rem; text-align: center;
   background: var(--surface); border: 1px solid var(--line); border-radius: 6px; transition: border-color 0.15s, box-shadow 0.15s; }
-.picture-option:hover, .technique-choice label:hover { border-color: var(--muted); }
-.picture-option:has(input[type="radio"]:checked), .technique-choice label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.picture-option:has(input[type="radio"]:focus-visible), .technique-choice label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.picture-option:hover, :is(.technique-choice, .download-formats) label:hover { border-color: var(--muted); }
+.picture-option:has(input[type="radio"]:checked), :is(.technique-choice, .download-formats) label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.picture-option:has(input[type="radio"]:focus-visible), :is(.technique-choice, .download-formats) label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .picture-option input[type="radio"] { position: absolute; top: 0.6rem; left: 0.6rem; margin: 0; accent-color: var(--accent); }
 .picture-option > label { display: grid; justify-items: center; gap: 0.5rem; cursor: pointer; }
 .picture-option > label::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
@@ -1432,7 +1417,6 @@ html:not(.js) .picture-file label { display: none; }
 .segmented span { display: block; padding: 0.35rem 1rem; background: var(--surface); cursor: pointer; }
 .segmented label + label span { border-left: 1px solid var(--line); }
 .segmented span:hover { background: var(--sunken); }
-.segmented input:checked + span { background: var(--ink); color: var(--bg); }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; position: relative; }
 .copy-result { margin: 1rem 0 0; padding: 0.6rem 0.9rem; font-size: 0.875rem; }
 .versions-blocked { margin: 0.5rem 0 0; padding: 0.6rem 0.9rem; font-size: 0.875rem; }
@@ -1489,7 +1473,6 @@ html:not(.js) .picture-file label { display: none; }
 
 .contact form { max-width: 36rem; margin-top: 1.25rem; }
 .contact .field :is(input, select, textarea) { width: 100%; }
-.contact .field :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger); }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .inbox-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 1.25rem; }
 .inbox { list-style: none; margin: 1rem 0 0; padding: 0; border-top: 1px solid var(--line); }
@@ -1634,7 +1617,7 @@ html:not(.js) .picture-file label { display: none; }
 .ed .tb-close:hover { background: var(--surface); color: var(--ink); }
 .ed .tb-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .ed .tb-pop label { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 14rem; font-weight: 600; }
-.ed .tb-pop input { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.35rem 0.55rem; font-weight: 400; }
+.ed .tb-pop input { flex: 1; padding: 0.35rem 0.55rem; font-weight: 400; }
 .ed .tb-pop .button { padding: 0.3rem 0.75rem; font-size: 0.85rem; }
 .ed .media-pop label, .ed .math-pop label, .ed .math-pop .math-preview, .ed .math-pop .hint { flex-basis: 100%; }
 .ed .pop-k { font-weight: 600; }

@@ -15,7 +15,8 @@ adr:
 
 - `worker/public/tokens.css` defines the colour roles as tokens: `--accent`, `--plot`, `--edge`, `--compare-1…4` and the type colours. The tokens use `light-dark()`.
 - The accent is slate blue. The project owner found the logo red too harsh as an interface colour.
-- The logo's red and ochre (`--logo-red`, `--logo-ochre`) appear only in the logo.
+- The logo's red and ochre (`--logo-red`, `--logo-ochre`) appear only in the logo and favicon. No interface colour sits close to them: `--danger` is a cooler crimson and `--edge` a yellower gold, each at least 0.06 apart in OKLab in both themes.
+- The dialog backdrop is the `--backdrop` token, darker in dark mode.
 - In light mode, the type colours are blue (core loss), amber (low loss), green (XAS) and grey (zero loss). Each has a different lightness, and each has a contrast of at least 3:1 against the page.
 
 ### Typeface
@@ -30,6 +31,7 @@ adr:
 - The weights are not 700/300, because a 300 "db" is too thin at header size.
 - In the compact logo, the lettering sits further right on longer tails. The first E then clears the last bump of the ochre trace.
 - The logo-file generator keeps its own copy of the geometry. Update it together with `logo.ts`.
+- The favicon switches to the dark palette with a `prefers-color-scheme` rule inside the SVG. The generator strips that rule from the downloadable mark, so the file looks the same wherever it is placed.
 
 ### Homepage
 
@@ -55,6 +57,8 @@ The homepage shows real data and no filler.
 
 - Controls have 4 px corners. Code blocks, tiles and tooltips have 6 px corners.
 - An outline-only secondary button looks smaller than a solid primary button of the same size. Secondary buttons therefore have a `--sunken` fill and a visible border.
+- One rule in `style.css` styles every text field, select and textarea. Other rules change only size and padding.
+- A selected option is marked with the accent: a 2px accent ring, plus an `--accent-soft` fill on compact controls. An `--ink` fill is not used, because it looks like a different kind of state from the accent on the nav, tabs and cards.
 
 ### Font smoothing
 
@@ -64,7 +68,3 @@ Both sites use antialiased font smoothing. Starlight sets it, and the owner foun
 
 - `p, li { max-width: 72ch }` limits the width of full-width boxes. Use `max-width: none` to override it.
 - `.impeccable/design.json` drifts from `DESIGN.md`. After design changes, regenerate it with the skill's `document` command.
-- These gaps are known:
-  - The site has two different "selected" styles.
-  - Input styles are repeated, and their radii drift.
-  - The danger red and the edge ochre are too close to the logo colours.

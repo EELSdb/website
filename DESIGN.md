@@ -14,8 +14,8 @@ colors:
   on-accent: "light-dark(#ffffff, #141312)"
   accent-soft: "light-dark(oklch(0.95 0.02 248), oklch(0.30 0.035 248))"
   plot: "light-dark(oklch(0.45 0.08 250), oklch(0.80 0.08 248))"
-  edge: "light-dark(oklch(0.60 0.11 65), oklch(0.78 0.10 72))"
-  danger: "light-dark(oklch(0.50 0.15 28), oklch(0.76 0.12 28))"
+  edge: "light-dark(oklch(0.60 0.12 85), oklch(0.82 0.12 90))"
+  danger: "light-dark(oklch(0.52 0.19 18), oklch(0.76 0.13 18))"
   note: "light-dark(oklch(0.52 0.10 65), oklch(0.80 0.10 75))"
   type-coreloss: "light-dark(oklch(0.52 0.14 255), oklch(0.80 0.07 250))"
   type-lowloss: "light-dark(oklch(0.66 0.15 65), oklch(0.82 0.09 78))"
@@ -167,8 +167,8 @@ components:
     rounded: "{rounded.card}"
     padding: "1.25rem 1.5rem 1.5rem"
   pager-current:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.bg}"
+    backgroundColor: "{colors.accent-soft}"
+    textColor: "{colors.accent-ink}"
     rounded: "{rounded.control}"
     padding: "0.25rem 0.65rem"
   auth-panel:
@@ -220,11 +220,11 @@ A warm-neutral paper-and-ink palette with one restrained slate-blue interface ac
 ### Primary
 - **Slate Instrument Blue** (`accent`): fill of primary buttons, the active nav underline, the periodic-table shade scale, the focus ring, avatar hover rings and the scan head. Low chroma (0.075) on purpose, so the logo's red stays the strongest colour on any screen.
 - **Slate Link Ink** (`accent-ink`): link text, hover colour of titles and arrows in linked rows and tiles, and keywords in code samples; a touch darker and more saturated than the accent so text links pass contrast on paper.
-- **Slate Wash** (`accent-soft`): text selection highlight and chip hover.
+- **Slate Wash** (`accent-soft`): text selection highlight, chip hover, and the fill of a selected compact control.
 - **Plot Trace Blue** (`plot`): the spectrum line in plots and example tiles (with a 9% wash of itself under the line in tiles), a sibling of the accent so the data reads as interface-native rather than as a third brand colour.
 
 ### Secondary
-- **Edge Ochre** (`edge`): absorption-edge markers drawn over spectrum plots (dashed in example tiles, with 600-weight labels in the same colour), and string literals in code samples. Minor edges in the full viewer use `muted`.
+- **Edge Gold** (`edge`): absorption-edge markers drawn over spectrum plots (dashed in example tiles, with 600-weight labels in the same colour), and string literals in code samples. Minor edges in the full viewer use `muted`. Yellower than the logo's ochre, so a marker never reads as part of the logo.
 - **Field Note Amber** (`note`): warnings in checks and the "value read from the file" provenance marker.
 
 ### Tertiary (type coding)
@@ -240,14 +240,16 @@ A warm-neutral paper-and-ink palette with one restrained slate-blue interface ac
 - **Paper** (`bg`): page background, and the sticky header's background once the page scrolls.
 - **Card White** (`surface`): inputs, example tiles, tooltips, active type-filter badges, dialogs, secondary-button hover.
 - **Bench Grey** (`sunken`): secondary buttons, code blocks, the DOI chip, notices, chips, hover rows, empty periodic-table cells.
-- **Ink** (`ink`): body text, headings, nav links, table links; also the fill of "current" states (pager, choice buttons) and the hover ring on periodic-table cells.
+- **Ink** (`ink`): body text, headings, nav links, table links; also the hover ring on periodic-table cells.
 - **Graphite** (`muted`): secondary text, labels, counts beside type links, axis text, the footer, the secondary-button hover border.
 - **Line** (`line`): input, tile and tooltip borders, the dividers between the homepage's ways in, the plot baseline. Mixed 25% towards `muted` it becomes the border of secondary buttons and type-filter badges.
 - **Rule** (`rule`): the faintest divider: table rows, tile footers, plot gridlines, the header's bottom edge once scrolled, the footer's top edge.
-- **Error Red** (`danger`): error text and the border of fields in error.
+- **Error Crimson** (`danger`): error text and the border of fields in error. Cooler and more saturated than the logo's red, so an error never reads as branding.
 
 ### Named Rules
-**The Two Traces Rule.** The logo's red and ochre belong to the logo and favicon. Interface elements use the slate accent; they never borrow `logo-red` or `logo-ochre`.
+**The Two Traces Rule.** The logo's red and ochre belong to the logo and favicon. Interface elements use the slate accent; they never borrow `logo-red` or `logo-ochre`, and no interface colour sits close to them.
+
+**The One Selected Rule.** A picked option is marked with the accent, never by inverting to `ink`. Option cards (picture, technique, download format) get an `accent` border plus a 1px inset `accent` ring. Compact controls (pager, choice buttons, segmented controls) get the same ring on an `accent-soft` fill with `accent-ink` text.
 
 **The Quiet Accent Rule.** The accent marks what is actionable or current (primary button, active nav, selection, focus) and the one data scale that needs it (periodic-table shading). Nothing decorative. If a screen has more than one or two blue areas outside the periodic table, something is over-using it.
 
@@ -308,7 +310,7 @@ Spacing rhythm in rem: 0.35 between chips and pager items; 0.5 between buttons i
 
 ## Elevation & Depth
 
-Flat by default. Depth comes from three tonal steps (paper `bg`, raised `surface`, recessed `sunken`) and from 1px `line` and `rule` borders. One soft shadow exists, used by the two things that float over the page: the modal dialog (over a warm 45% dark backdrop) and the tooltip.
+Flat by default. Depth comes from three tonal steps (paper `bg`, raised `surface`, recessed `sunken`) and from 1px `line` and `rule` borders. One soft shadow exists, used by the two things that float over the page: the modal dialog (over the `backdrop` scrim: warm 45% dark in light mode, 60% black in dark mode) and the tooltip.
 
 ### Shadow Vocabulary
 - **Soft lift** (`box-shadow: 0 1px 2px var(--shadow-color), 0 8px 24px var(--shadow-color)`, where `--shadow-color` is `light-dark(rgb(40 30 20 / 0.08), rgb(0 0 0 / 0.4))`): dialogs, tooltips and suggestion lists.
@@ -318,7 +320,7 @@ Flat by default. Depth comes from three tonal steps (paper `bg`, raised `surface
 
 ## Shapes
 
-Firm, lightly rounded corners. Controls (buttons, inputs, type-filter badges, the DOI chip, pager items) are 4px. Example tiles, code blocks and tooltips are 6px. Notices are 8px; dialogs 10px. Periodic-table cells are 3px. Chips and avatars are full rounds; type markers are 0.5em circles. Borders are always 1px; the only 2px lines are the nav underline, the focus ring and hover rings. Dashed lines mean "off" or "not here": edge markers in plots, the off state of a type-filter badge, and the lanthanide and actinide placeholders in the periodic table.
+Firm, lightly rounded corners. Controls (buttons, inputs, type-filter badges, the DOI chip, pager items) are 4px. Example tiles, code blocks and tooltips are 6px. Notices are 8px; dialogs 10px. Periodic-table cells are 3px. Chips and avatars are full rounds; type markers are 0.5em circles. Borders are always 1px; the only 2px lines are the nav underline, the focus ring, hover rings and the selected ring. Dashed lines mean "off" or "not here": edge markers in plots, the off state of a type-filter badge, and the lanthanide and actinide placeholders in the periodic table.
 
 ## Components
 
@@ -370,10 +372,10 @@ A button that copies a DOI to the clipboard.
 - **Code block:** `sunken`, 6px corners, padding 0.9rem 1rem, line height 1.6, scrolls sideways.
 
 ### Inputs / Fields
-- **Style:** `surface` background, 1px `line` border, 4px corners, padding 0.5rem 0.7rem, inherited font, `muted` placeholder. Selects draw their own `muted` chevron 1rem in from the right edge, with 2rem right padding.
+- **Style:** one rule for every text field, select and textarea: `surface` background, 1px `line` border, 4px corners, padding 0.45rem 0.6rem, inherited font, `muted` placeholder. Contexts change only size and padding. Selects draw their own `muted` chevron 1rem in from the right edge, with 2rem right padding.
 - **Hover / Focus:** border darkens to `muted` on hover; focus uses the 2px `accent` outline.
 - **Error:** `danger` border on the field and a 0.85rem 600-weight `danger` message beneath; hints are 0.8rem `muted`.
-- **Choice buttons:** visually hidden radios drawn as outlined segments; the checked one inverts to an `ink` fill with `bg` text.
+- **Choice buttons:** visually hidden radios drawn as outlined segments; the checked one takes the compact selected style (see the One Selected Rule).
 - **Element picker (browse):** a native multi-select of the elements with spectra ("Ti · Titanium (38)"), which JavaScript turns into a combobox: a text input whose suggestion list (`surface`, `line` border, 6px corners, the soft lift, at most 8 rows, the active row on `sunken`) matches symbols first, then names; picks show as removable chips above the input.
 - **Author picker (browse):** the same combobox over the plain `author` text field (with a native datalist of contributors when JavaScript is off). Suggestions are contributors with published spectra, matched from the start of any word in the name, most spectra first; picks become chips, and the field submits them comma-separated (any of them matches), plus any unpicked typed text.
 - **Histogram filters (browse):** energy range and resolution are bar charts of how many published spectra sit at each value on a log axis (40 bars, square-root heights), with range-slider thumbs (14px, `surface` fill, 2px `accent` ring) on a 2px `line` track under the bars; the selected span of track is `accent` and the bars inside it are `plot` at 55%, the rest `line`. Energy has two thumbs (start ≥, end ≤), resolution one (≤). The current value reads out in `ink` at the right of the legend ("Any" when open), joined to it by a faint dotted leader. Without JavaScript the sliders are hidden and the same filters show as comparator fields: a `muted` ≥ or ≤ prefix split off by a `rule` line, the number, and "eV" inside on the right.
@@ -386,7 +388,7 @@ A button that copies a DOI to the clipboard.
 - **Burger menu (below 1000px):** a 2.5rem icon button (three lines, an X when open) with `aria-expanded`, on the right. The panel spans the full width under the header: `bg`, a `rule` bottom border and the soft shadow; a full-width search box, then the links as tap rows split by `rule` hairlines, the current one underlined in `accent`, then one row with Sign in or the avatar and name on the left and the icon-only light/dark toggle (2.5rem) on the right. The toggle is a second copy of the button, so each copy sits in DOM and Tab order where it shows; CSS hides the other. It fades and drops 6px in over 0.18s (motion allowed only), and closes on Escape (focus returns to the button), an outside click, a chosen link, or widening past 1000px. Without JavaScript the panel is simply shown, in flow.
 - **Back link:** "← Parent" above a page title, 0.875rem, no underline until hover (class `back-link`).
 - **Wide pages:** only `main` widens (browse uses 1920px); the header and footer keep the 1320px column on every page.
-- **Pager:** text items with 4px corners, `sunken` on hover, the current page inverted to `ink` on `bg`.
+- **Pager:** text items with 4px corners, `sunken` on hover, the current page in the compact selected style.
 - **Footer:** small `muted` text on a `rule` top border, links not underlined (they turn `ink` on hover), the licence line pushed right.
 
 ### Account nav
@@ -484,7 +486,7 @@ One card per uploaded file on the files step: `surface`, 1px `line` border, 6px 
 - **Below 560px:** the header puts name, size and ✕ on one line and "Use as" full width under it.
 
 ### Logo
-The logo is an inline SVG: two 2px spectrum traces stroked with `logo-red` and `logo-ochre`, and the lettering "EELSdb" in Mona Sans ("EELS" 800, "db" 400, tracking -0.01em) in `currentColor`, so it follows `ink` in both themes. The traces' path data and colours are fixed. "Data Base" does not appear in the logo. The favicon is unchanged.
+The logo is an inline SVG: two 2px spectrum traces stroked with `logo-red` and `logo-ochre`, and the lettering "EELSdb" in Mona Sans ("EELS" 800, "db" 400, tracking -0.01em) in `currentColor`, so it follows `ink` in both themes. The traces' path data and colours are fixed. "Data Base" does not appear in the logo. The favicon follows the OS theme: on a dark system it uses the dark `bg` and the dark trace colours. The downloadable mark (`eelsdb-mark`) stays light.
 - **Large lockup** (homepage hero, up to 480px): the lettering sits on the traces' flat tail, right-aligned to the end of the tail. The tagline "Inner & Outer Shell Excitation Spectrum Repository" in Mona Sans 400, `muted`, runs under the tail across the full trace width.
 - **Small lockup** (header, 170px; 104px on phones): no tagline. The lettering is bigger relative to the traces (cap height about 45% of the trace height), centred vertically on them and starting just right of the peaks; the flat tails are extended to make room. Only the header lockup extends the tails.
 
