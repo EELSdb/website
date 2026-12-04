@@ -28,7 +28,6 @@ describe("pages", () => {
       expect(r.status, from).toBe(301);
       expect(r.res.headers.get("location")).toBe(to);
     }
-    expect((await page("/events/")).status).toBe(404);
   });
 
   it("moderators page lists admins and moderators in separate groups, without private details", async () => {
@@ -376,7 +375,7 @@ describe("pages", () => {
   });
 
   it("closed sections return 410", async () => {
-    for (const path of ["/forum/", "/forum/topic/x/", "/jobs/", "/registered-users/"]) {
+    for (const path of ["/forum/", "/forum/topic/x/", "/events/", "/events/2015/x/", "/jobs/", "/registered-users/"]) {
       expect((await page(path)).status, path).toBe(410);
     }
   });

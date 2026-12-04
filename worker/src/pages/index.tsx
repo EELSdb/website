@@ -352,14 +352,14 @@ const gone = (c: C) =>
       <div class="prose">
         <h1>This page has been removed</h1>
         <p>
-          The forum, jobs board and list of registered users were closed when the EELS Data Base moved to its new website. The spectra
+          The forum, events, jobs board and list of registered users were closed when the EELS Data Base moved to its new website. The spectra
           are all still here: <a href="/spectra/">browse them</a>.
         </p>
       </div>
     </Layout>,
     410,
   );
-for (const path of ["/forum", "/forum/*", "/jobs", "/jobs/*", "/registered-users", "/registered-users/"]) pages.get(path, gone);
+for (const path of ["/forum", "/forum/*", "/events", "/events/*", "/jobs", "/jobs/*", "/registered-users", "/registered-users/"]) pages.get(path, gone);
 
 // Short addresses for reference numbers, such as eelsdb.eu/EELSDB-0042 on a poster.
 for (const path of ["/:ref{[Ee][Ee][Ll][Ss][Dd][Bb]-?[0-9]+}", "/:ref{[Ee][Ee][Ll][Ss][Dd][Bb]-?[0-9]+}/"]) {
