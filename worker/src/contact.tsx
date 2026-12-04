@@ -390,7 +390,7 @@ export async function MessagesPage(props: { c: { env: Env }; user: User; q: stri
                     <a class="button" href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${topic}`)}`}>Reply</a>
                   </div>
                 </details>
-                <form class="inbox-delete" method="post" action={`/admin/messages/${m.id}/delete/`} onsubmit="return confirm('Delete this message for good?')">
+                <form class="inbox-delete" method="post" action={`/admin/messages/${m.id}/delete/`} data-confirm="Delete this message for good?">
                   <input type="hidden" name="back" value={href(page)} />
                   <button class="icon-button" type="submit" title="Delete" aria-label={`Delete the message from ${m.name}`}>{TRASH}</button>
                 </form>

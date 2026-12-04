@@ -52,7 +52,7 @@ When email links are switched off, the welcome page asks "Have you signed in her
 
 A migrated account with no linked service can be taken over by email. When a signed-in person confirms an email address that belongs to such an account, the Worker merges that account into the signed-in one. The signed-in profile wins. If the migrated account has a higher role, the role carries over.
 
-Some spectra are still owned by an unmerged old account. Their pages show the uploader's address masked, as the first letter and the domain. This tells people which address to add.
+Some spectra are still owned by an unmerged old account. Their pages show the uploader's address masked, as the first letter and the domain. This tells people which address to add. Only signed-in viewers see it, because the domain is often an institution and can identify a person. The uploader must have an account before they can add the address, so the hint still reaches them.
 
 ### Merging
 

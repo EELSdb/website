@@ -15,5 +15,11 @@ it("serves pages on other hosts", async () => {
 it("sends basic security headers", async () => {
   const res = await exports.default.fetch("https://eelsdb.eu/");
   expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-  expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+  const csp = res.headers.get("content-security-policy")!;
+  const nonce = csp.match(/'nonce-(\w+)'/)![1];
+  expect(csp).toContain("'strict-dynamic'");
+  expect(csp).toContain("frame-ancestors 'none'");
+  const html = await res.text();
+  expect(html.match(/<script(?![^>]*type="application\/(ld\+)?json")[^>]*>/g)!.every((tag) => tag.includes(`nonce="${nonce}"`))).toBe(true);
+  expect((await exports.default.fetch("https://eelsdb.eu/")).headers.get("content-security-policy")).not.toContain(nonce);
 });

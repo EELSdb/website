@@ -60,6 +60,9 @@ const TOGGLE_SCRIPT = `document.querySelectorAll(".theme-toggle").forEach(functi
 // A focusout without relatedTarget is a click elsewhere, which the click handler covers; closing on it would hide the panel mid-click in Safari.
 const DROP_SCRIPT = `;(function(){var d=document.querySelector(".nav-drop"),b=d.querySelector(".drop-toggle");function open(){return b.getAttribute("aria-expanded")==="true"}function set(o){b.setAttribute("aria-expanded",o)}b.addEventListener("click",function(){set(!open())});addEventListener("keydown",function(e){if(e.key==="Escape"&&open()){e.stopImmediatePropagation();set(false);b.focus()}});d.addEventListener("focusout",function(e){if(e.relatedTarget&&!d.contains(e.relatedTarget))set(false)});addEventListener("click",function(e){if(!d.contains(e.target)||e.target.closest(".drop-panel a"))set(false)})})()`;
 
+// Inline onsubmit handlers are blocked by the Content-Security-Policy.
+const CONFIRM_SCRIPT = `;document.addEventListener("submit",function(e){var m=e.target.dataset.confirm;if(m&&!confirm(m))e.preventDefault()});`;
+
 // The burger menu. Keep the width in step with the 999px breakpoint in style.css.
 const MENU_SCRIPT = `;(function(){var h=document.querySelector(".site-header"),b=h.querySelector(".menu-toggle"),m=document.getElementById("site-menu"),q=matchMedia("(max-width: 999px)");function set(o){h.classList.toggle("menu-open",o);b.setAttribute("aria-expanded",o)}b.addEventListener("click",function(){set(b.getAttribute("aria-expanded")!=="true")});addEventListener("keydown",function(e){if(e.key==="Escape"&&h.classList.contains("menu-open")){set(false);b.focus()}});addEventListener("click",function(e){if(!h.contains(e.target))set(false)});m.addEventListener("click",function(e){if(e.target.closest("a"))set(false)});q.addEventListener("change",function(){if(!q.matches)set(false)})})()`;
 
@@ -255,7 +258,7 @@ export function Layout(props: {
               </div>
             </div>
           </header>
-          <script>{raw(TOGGLE_SCRIPT + DROP_SCRIPT + MENU_SCRIPT)}</script>
+          <script>{raw(TOGGLE_SCRIPT + DROP_SCRIPT + MENU_SCRIPT + CONFIRM_SCRIPT)}</script>
           <main id="main" class={wrap}>{props.children}</main>
           <footer class="site-footer">
             <div class="wrap">

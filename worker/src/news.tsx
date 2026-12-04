@@ -251,7 +251,7 @@ function EditorPage(p: { user: User; post: Row | null; v: Values; errors: Record
         </aside>
       </form>
       {status === "draft" && (
-        <form method="post" action={`/admin/news/${p.post!.id}/delete/`} class="ne-delete" onsubmit="return confirm('Delete this draft? This cannot be undone.')">
+        <form method="post" action={`/admin/news/${p.post!.id}/delete/`} class="ne-delete" data-confirm="Delete this draft? This cannot be undone.">
           <button class="button secondary" type="submit">Delete draft</button>
         </form>
       )}

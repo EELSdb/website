@@ -155,7 +155,7 @@ export async function visibleSpectrumId(c: Context<AppEnv>, slug: string): Promi
   return visible ? row.id : null;
 }
 
-/** Masked, for migrated owners only: tells the uploader which address to add to take their spectra over. */
+/** Masked, for migrated owners only: tells the uploader which address to add to take their spectra over. Signed-in viewers only, as the domain can identify a person. */
 async function unclaimedUploaderEmail(db: D1Database, ownerId: number | null): Promise<string | null> {
   const email = await db.prepare(
     `SELECT trim(legacy_email) AS email FROM users u WHERE id = ? AND trim(COALESCE(legacy_email, '')) != ''
@@ -269,7 +269,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
   const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
   const details = <>{" · "}<a href={`/spectra/${encodeURIComponent(s.slug)}/usage/`} data-open="usage-dialog">Details</a></>;
   const avatar = owner ? await avatarUrl(owner.avatar_key, owner.email, owner.use_gravatar) : null;
-  const uploaderEmail = published ? await unclaimedUploaderEmail(c.env.DB, s.owner_id) : null;
+  const uploaderEmail = published && user ? await unclaimedUploaderEmail(c.env.DB, s.owner_id) : null;
 
   return c.html(
     <Layout user={c.get("user")}

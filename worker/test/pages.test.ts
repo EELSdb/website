@@ -286,13 +286,17 @@ describe("pages", () => {
     expect(xdiEdge("K")).toBe("K");
   });
 
-  it("shows the masked address of a migrated uploader until a sign-in is linked", async () => {
+  it("shows signed-in viewers the masked address of a migrated uploader until a sign-in is linked", async () => {
     await env.DB.prepare("INSERT INTO users (id, display_name, legacy_email) VALUES (8100001, 'Masked Uploader', 'uploader@lab.org')").run();
     await env.DB.prepare("UPDATE spectra SET owner_id = 8100001 WHERE slug = 'diamond'").run();
-    expect((await page("/spectra/diamond/")).html).toContain("u•••@lab.org");
-    expect((await page("/spectra/diamond/")).html).not.toContain("uploader@lab.org");
-    await env.DB.prepare("INSERT INTO identities (user_id, provider, subject) VALUES (8100001, 'orcid', '0000-0000-0000-8101')").run();
+    const cookie = await sessionFor({ id: 9910050, display_name: "Viewer" });
+    const signedIn = async () => (await exports.default.fetch("https://eelsdb.eu/spectra/diamond/", { headers: { cookie } })).text();
+    expect(await signedIn()).toContain("u•••@lab.org");
+    expect(await signedIn()).not.toContain("uploader@lab.org");
     expect((await page("/spectra/diamond/")).html).not.toContain("u•••@lab.org");
+    await env.DB.prepare("INSERT INTO identities (user_id, provider, subject) VALUES (8100001, 'orcid', '0000-0000-0000-8101')").run();
+    expect(await signedIn()).not.toContain("u•••@lab.org");
+    await env.DB.prepare("DELETE FROM users WHERE id = 9910050").run();
   });
 
   it("spectrum page has the plot, metadata and a citation-first download", async () => {

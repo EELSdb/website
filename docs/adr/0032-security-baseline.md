@@ -18,6 +18,16 @@ This record lists the rules that the code must follow. The rules come from secur
 - A same-origin script can act as the signed-in user, also as a moderator. CSRF Origin checks and `SameSite=Lax` do not stop it.
 - JSON inside `<script>` escapes `<`.
 
+### Content-Security-Policy
+
+- Every HTML response that does not set its own policy gets `script-src 'nonce-…' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`. The nonce is new for each response.
+- `src/index.ts` adds the nonce to every `<script>` in the response with `HTMLRewriter`, except JSON data blocks. Pages do not handle the nonce.
+- Because of this, the policy stops scripts that reach the page through the DOM (`innerHTML`, inline event handlers, `javascript:` URLs). It does not stop a `<script>` tag that the server writes into the HTML. JSX escaping must stop those. If unescaped user HTML can ever reach a page, give the nonce to the JSX instead.
+- `'strict-dynamic'` lets nonced scripts load others: Pyodide from jsDelivr, Turnstile from Cloudflare and the `vendor/` libraries. No host list is necessary.
+- Pyodide compiles WebAssembly on the page, so it needs `'wasm-unsafe-eval'`. The peak finder's worker (`/peaks-worker.js`) is a static file and has no policy of its own.
+- Do not use inline event handlers (`onclick`, `onsubmit`). The policy blocks them. For a confirmation before a form submits, use `data-confirm="Question?"` on the `<form>`.
+- Only `script-src` and its related directives are set. Images, styles, frames and `fetch` are not limited, because they do not run code and a limit would break embeds and avatars.
+
 ### URLs and redirects
 
 - JSX does not block `javascript:` URLs. User-supplied URLs must match `^https?://`.
@@ -78,3 +88,11 @@ The reviews checked these items and found them sound:
 - CSRF and admin guards.
 
 Before the repository becomes public, check every commit for secrets, a real `database_id`, personal data and password hashes. Password hashes in test fixtures are allowed.
+
+## Alternatives considered
+
+For the Content-Security-Policy:
+
+- **A host allow-list (`'self'` plus the CDN hosts)**: the site serves uploaded files from its own origin, and jsDelivr serves any npm package. Each of these is a way around a host list.
+- **A nonce passed into every component**: this is stronger against server-side injection, but every `<script>` in about 15 files must then get the nonce. JSX escaping already covers that case.
+- **Report-Only first**: the local site was tested with the policy enforced, on every page with scripts (Pyodide in the file reader and the peak finder, Turnstile, passkeys, the news editor, docs search). No violations were found.

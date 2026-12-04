@@ -9,7 +9,6 @@ import { runEmailSummary } from "./email-summaries/send";
 import { IS_PRODUCTION, apiPath } from "./site";
 import { handleEmailEvent, type EmailEvent } from "./email";
 
-// No full Content-Security-Policy yet: Pyodide (wasm) and Turnstile need careful allowances.
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -26,7 +25,17 @@ export default {
     }
     const app = path || url.hostname.startsWith("api.") || url.hostname.startsWith("www.api.") ? api : pages;
     const res = await app.fetch(req, env, ctx);
-    const out = new Response(res.body, res);
+    let out = new Response(res.body, res);
+    if (!out.headers.has("Content-Security-Policy") && out.headers.get("Content-Type")?.startsWith("text/html")) {
+      // ponytail: every <script> in the response gets the nonce, so it only guards against injection through the DOM
+      // and inline handlers. If unescaped user HTML could reach a page, pass the nonce into the JSX instead.
+      const nonce = crypto.randomUUID().replaceAll("-", "");
+      out.headers.set(
+        "Content-Security-Policy",
+        `script-src 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
+      );
+      out = new HTMLRewriter().on('script:not([type*="json"])', { element: (el) => void el.setAttribute("nonce", nonce) }).transform(out);
+    }
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
     if (!IS_PRODUCTION) out.headers.set("X-Robots-Tag", "noindex");
     return out;
