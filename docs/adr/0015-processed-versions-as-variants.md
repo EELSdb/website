@@ -17,15 +17,18 @@ A separate spectrum for each version would repeat all metadata five times.
 
 EELS contributors often have the same spectrum as raw data and background subtracted.
 
+STXM users scale their X-ray absorption spectra to optical density per nm ([ADR 0007](/docs/adr/0007-data-model/)), and often have only that version to send.
+
 ## Decision
 
-- Processed versions are `files` rows with role `variant` and a fixed code: `os`, `os_smoothed`, `smoothed`, `impurity_removed`, `raw`.
+- Processed versions are `files` rows with role `variant` and a fixed code: `os`, `os_smoothed`, `od_per_nm`, `smoothed`, `impurity_removed`, `raw`.
 - A spectrum is sent as raw data, background subtracted, or both. With both, the background-subtracted file is the main file, because readers expect to see it plotted, and the raw data is the `raw` variant.
+- With neither, a processed version in its own units (`os`, `os_smoothed` or `od_per_nm`) is the main file, and the spectrum's `intensity_units` are that version's. A smoothed or impurity-removed version cannot be the main file alone: nothing in the record would then say how it was processed.
 - `treatment.background_subtracted` records whether the main file is background subtracted: 1, 0, or NULL when not stated (every legacy spectrum). The spectrum page and API v2 show it.
 - The submit form asks "This file is" under the name of each file: Raw data, Background subtracted, one choice for each processed version, Other (with a comment), Companion low-loss (for thickness) or Companion file (beam settings). A file without a role blocks the form ([ADR 0012](/docs/adr/0012-submission-and-moderation/#one-spectrum-per-submission)).
-  - The form guesses Background subtracted when a spectrum in counts has negative values, and Raw data otherwise.
-  - The choice for the main file sets the Background subtracted field of the treatment step. A contributor without JavaScript sets that field by hand.
-- The spectrum's `intensity_units` describes the main file. The `os` variants are in oscillator strength.
+  - The form guesses the processed version whose units the file's header states, such as an aXis2000 file in "linear absorption (nm-1)". Otherwise it guesses Background subtracted when a spectrum in counts has negative values, and Raw data otherwise.
+  - The choice for the main file sets the Background subtracted field of the treatment step: Yes, No, or Not stated for a processed version. A processed version as the main file also sets the intensity units. A contributor without JavaScript sets both by hand.
+- The spectrum's `intensity_units` describes the main file. The `os` variants are in oscillator strength, and `od_per_nm` in optical density per nm.
 - The spectrum page plots one version at a time, because their units differ. API v2 lists the versions with their units. API v1 is unchanged.
 - The download dialog lists the versions with checkboxes, the plotted one checked when it opens. The format downloads (MSA, CSV, JSON, XDI) are made for each checked version, through `?version=<code>`, one file each. HSPY holds the main spectrum only, so it downloads only when the main spectrum is the one checked version; otherwise the dialog says to check only that one. The original file is the upload as it is, so the checkboxes are disabled when it is chosen. Copy to clipboard takes one version.
 - The site stores variants as uploaded and does not reprocess them at review.

@@ -296,7 +296,6 @@ def build():
     ids_by_slug = {slug_of(s["permalink"]): s["id"] for s in spectra}
 
     corex = load(COREX) if COREX.exists() else []
-    # Same order as migration 0029 gives existing databases: publication date, then id.
     order = sorted([(s["published"], s["id"]) for s in spectra] + [(COREX_IMPORTED, r["id"]) for r in corex])
     accession = {sid: n for n, (_, sid) in enumerate(order, 1)}
 

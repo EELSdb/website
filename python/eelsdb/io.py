@@ -299,7 +299,8 @@ def _get(md, path):
 
 REF_FIELDS = {"doi": "doi", "title": "title", "authors": "authors", "journal": "journal", "year": "year", "volume": "volume",
               "issue": "issue number", "page": "pages"}
-Y_UNITS = {"linear absorption": "mu", "optical density": "optical_density"}
+# aXis2000's "linear absorption (nm-1)" is optical density per nm at standard density ("OD1").
+Y_UNITS = {"linear absorption": "optical_density_per_nm", "optical density per nm": "optical_density_per_nm", "optical density": "optical_density"}
 
 
 def read_axis2000(path):

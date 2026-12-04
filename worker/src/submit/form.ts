@@ -5,12 +5,13 @@ import type { SpectrumBundle } from "../api/format";
 export const SOURCES = ["file", "companion", "profile", "user", "estimate", "unknown"] as const;
 export const BEAM_ENERGIES = [60, 80, 120, 200, 300];
 export const SPECTRUM_EXTENSIONS = ["dm3", "dm4", "msa", "emsa", "emd", "hspy", "txt", "csv", "xdi", "spec", "spc", "prj", "nxs", "h5", "hdf5", "dat", "xmu", "nor", "xas", "os"];
-export const INTENSITY_UNITS = ["counts", "oscillator_strength", "mu", "optical_density", "normalised"];
+export const INTENSITY_UNITS = ["counts", "oscillator_strength", "mu", "optical_density", "optical_density_per_nm", "normalised"];
 export const UNIT_LABELS: Record<string, string> = {
   counts: "Counts",
   oscillator_strength: "Oscillator strength",
   mu: "Absorption coefficient (μ)",
   optical_density: "Optical density",
+  optical_density_per_nm: "Optical density per nm",
   normalised: "Normalised",
 };
 export const XAS_FIELDS = ["facility", "beamline", "source_type", "monochromator", "resolving_power", "detection_mode", "polarisation", "polarisation_angle_deg", "calibration_reference", "i0_normalisation"];
@@ -21,11 +22,14 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const VARIANTS: Record<string, string> = {
   os: "Oscillator strength",
   os_smoothed: "Oscillator strength, smoothed",
+  od_per_nm: "Optical density per nm",
   smoothed: "Smoothed",
   impurity_removed: "Impurity removed",
   raw: "Raw data",
 };
-export const variantUnits = (variant: string) => (variant.startsWith("os") ? "oscillator_strength" : null);
+/** Versions in other units than the spectrum. With no raw or background-subtracted file, one of these can be the spectrum itself. */
+export const VARIANT_UNITS: Record<string, "oscillator_strength" | "optical_density_per_nm"> = { os: "oscillator_strength", os_smoothed: "oscillator_strength", od_per_nm: "optical_density_per_nm" };
+export const variantUnits = (variant: string) => VARIANT_UNITS[variant] ?? null;
 /** Slots for related spectra that are not versions of this one (for example the same area after beam damage), each with a comment. */
 export const OTHER_CODES = ["other_1", "other_2", "other_3"];
 export const isOther = (variant: string | null | undefined) => !!variant?.startsWith("other");
@@ -357,11 +361,15 @@ const sharedFieldsFor = (type: string) => SHARED_FIELDS.filter((k) => (type === 
 /** A spectrum's shared fields as form values. A value read from its file is no longer "from the file" in another spectrum. */
 export function sharedValues(b: SpectrumBundle): Record<string, string> {
   const v = valuesFromBundle(b);
-  return Object.fromEntries(
-    sharedFieldsFor(b.spectrum.type)
-      .filter((k) => k in v && !(k.endsWith("_source") && ["file", "companion"].includes(v[k])))
-      .map((k) => [k, v[k]]),
-  );
+  return {
+    // For X-ray absorption the type is the technique, which a copy keeps; without it the form falls back to EELS.
+    ...(b.spectrum.type === "xrayabs" && { type: "xrayabs" }),
+    ...Object.fromEntries(
+      sharedFieldsFor(b.spectrum.type)
+        .filter((k) => k in v && !(k.endsWith("_source") && ["file", "companion"].includes(v[k])))
+        .map((k) => [k, v[k]]),
+    ),
+  };
 }
 
 /** "full" when beam energy and both angles are known (any source but unknown); not used for XAS. */

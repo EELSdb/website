@@ -16,7 +16,8 @@ The old WordPress site stored spectrum fields as post meta strings. The values c
 - Each spectrum has a technique and units:
   - `technique` is `eels` or `xas`.
   - `phase` is `solid`, `liquid` or `gas`.
-  - `intensity_units` is explicit: `counts`, `oscillator_strength`, `mu`, `optical_density` or `normalised`.
+  - `intensity_units` is explicit: `counts`, `oscillator_strength`, `mu`, `optical_density`, `optical_density_per_nm` or `normalised`.
+  - `optical_density_per_nm` is the optical density of 1 nm of the material at its standard density. STXM users scale their spectra to it by matching the edge jump to the tabulated elemental absorption (CXRO), and call it "OD1". Fitted component maps in these units give the thickness at each pixel. aXis2000 files label it "linear absorption (nm-1)".
   - EELS-only fields are in `eels_acquisition`. XAS-only fields are in `xas_acquisition`.
   - The data model keeps the v1 `type` vocabulary (`coreloss`, `lowloss`, `zeroloss`, `xrayabs`).
 - The data model keeps the legacy identity. Migrated spectra keep their WordPress post ID as `id`, their slug and their file path. Migrated users keep their WordPress user ID. `spectra.legacy_v1` holds the recorded v1 JSON object for exact replay ([ADR 0008](/docs/adr/0008-api-v1-frozen-contract/)).
@@ -26,9 +27,10 @@ The old WordPress site stored spectrum fields as post meta strings. The values c
 - Edges are labels only, with no energy. Marker positions come from the edge table. A record of observed onsets (chemical shifts) would need a separate change to the data model.
 - Each edit adds a `history` row. The history lets us review and reverse changes.
 - Each spectrum has its own licence ([ADR 0023](/docs/adr/0023-licences/)).
-- Each published spectrum has a reference number (`spectra.accession`), shown as `EELSDB-0042` and with a fifth digit from 10000. The numbers follow publication order: migration 0029 numbered the existing spectra by `published_at`, then `id`, and approval gives a new spectrum the next number. Drafts and rejected submissions get none. `id` cannot serve as the public number, because migrated spectra keep their WordPress post IDs and Corex IDs start at 30001.
+- Each published spectrum has a reference number (`spectra.accession`), shown as `EELSDB-0042` and with a fifth digit from 10000. The numbers follow publication order: the spectra published before reference numbers existed are numbered by `published_at`, then `id`, and approval gives a new spectrum the next number. Drafts and rejected submissions get none. `id` cannot serve as the public number, because migrated spectra keep their WordPress post IDs and Corex IDs start at 30001.
 - A spectrum has one of these statuses: `draft`, `pending`, `published`, `private` or `rejected`. Only `published` spectra are public.
 - New links between associated spectra (`spectrum_links`) go in both directions.
+- The schema starts from one file, `worker/migrations/0001_init.sql`. Each later change is a new numbered file.
 
 ## Consequences
 
@@ -41,5 +43,10 @@ The old WordPress site stored spectrum fields as post meta strings. The values c
   - Edge lists are missing or null.
   - The old wp-admin never added a link to the other spectrum, because the reverse loop ran after serialising. Some legacy links therefore go in one direction only.
 - The 21 legacy XAS spectra store the synchrotron name in `microscope`. The importer copies it to `xas_acquisition.beamline`, and v1 still returns it as `microscope`.
-- We found gaps when we imported Corex data and planned for STXM data. No unit value exists for the mass absorption coefficient, because `mu` means linear absorption. STXM files use linear absorption in nm⁻¹. Add values when that data arrives.
+- No unit value exists for the mass absorption coefficient, because `mu` means linear absorption. Add one when such data arrives.
+- A new allowed value in a `CHECK` constraint, such as a new unit, needs the table rebuilt. Before the first deploy, fold it into `0001_init.sql` and rebuild the databases. After it, a migration must keep the rows of every table that refers to the rebuilt one (see "Alternatives considered").
 - If you edit a migration that you already applied locally, you must fix the local database by hand. Prefer a new migration.
+
+## Alternatives considered
+
+- Rebuilding `spectra` in a new migration to change its `CHECK` constraint. D1 always enforces foreign keys, and `PRAGMA defer_foreign_keys` does not stop `ON DELETE CASCADE`. Dropping the old table therefore deletes the rows of all 16 tables that refer to `spectra`. A rename does not help: with foreign keys on, SQLite also rewrites the other tables' references to the renamed table. Such a migration has to copy those tables aside and back.

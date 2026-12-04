@@ -43,6 +43,7 @@ You can add other versions of the same spectrum, each in a separate file:
 - the raw data of a background-subtracted spectrum;
 - oscillator strength;
 - oscillator strength, smoothed;
+- optical density per nm (X-ray absorption scaled to 1 nm of the material at its standard density, sometimes called "OD1");
 - smoothed;
 - with an impurity removed, for example air.
 
@@ -50,6 +51,7 @@ Drop the files with the spectrum, then choose the version under the plot of each
 The spectrum page shows each version in the plot and offers it for download.
 If you send the spectrum as raw data and background subtracted, the background-subtracted file is the main file.
 Otherwise, upload the spectrum with the least processing as the main file.
+If you have only a version in oscillator strength or optical density per nm, that file can be the spectrum: choose its version in **This file is**, and the form sets the intensity units to match.
 
 ## Other spectra
 

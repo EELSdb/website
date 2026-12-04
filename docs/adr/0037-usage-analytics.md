@@ -78,7 +78,7 @@ Each data point has these fields. A field that does not apply to a surface is em
 
 ### The D1 table
 
-`usage_daily` (`worker/migrations/0022_usage_daily.sql`) has one row for each day, surface, dimension and value, with the count `n`. The table has no list of allowed dimensions, so a new dimension needs no migration.
+`usage_daily` (in `worker/migrations/0001_init.sql`) has one row for each day, surface, dimension and value, with the count `n`. The table has no list of allowed dimensions, so a new dimension needs no migration.
 
 | `dimension` | Surfaces | `value` |
 |---|---|---|

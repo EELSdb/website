@@ -512,12 +512,15 @@ $(".steps").addEventListener("click", (e) => {
 // (people expect to see it plotted) and the raw data is kept with it as another version.
 const ROLES = { raw: "Raw data", bgsub: "Background subtracted" };
 const INPUTS = { lowloss: "lowloss_file", companion: "companion_file" };
+// Versions in their own units (oscillator strength, optical density per nm), by role.
+const UNITS = {};
 // Processed versions (oscillator strength, smoothed…): the server renders one input each, only for new submissions.
 for (const input of $$(".variant-files input[type=file]:not([data-other])", form)) {
   if (input.name === "variant_raw_file") continue;
   const role = input.name.replace(/_file$/, "");
   ROLES[role] = `Processed: ${$(`label[for="${input.id}"]`, form).textContent.toLowerCase()}`;
   INPUTS[role] = input.name;
+  if (input.dataset.units) UNITS[role] = input.dataset.units;
 }
 // Related spectra that are not versions of this one (beam damage, another area…): several allowed, each with a comment.
 const OTHER_SLOTS = $$(".variant-files input[data-other]", form).map((input) => input.name.replace(/_file$/, ""));
@@ -527,7 +530,9 @@ const others = () => files.filter((f) => f.role === "other");
 const isVariant = (role) => role?.startsWith("variant_");
 // An edit replaces the one spectrum file, so there raw and background subtracted take the same place.
 const slot = (role) => (editing && (role === "raw" || role === "bgsub") ? "main" : role);
-const mainFile = () => files.find((f) => f.role === "bgsub") ?? files.find((f) => f.role === "raw");
+// With no raw or background-subtracted file, a version in its own units is the spectrum. A smoothed one alone is not:
+// nothing would then say it was smoothed.
+const mainFile = () => files.find((f) => f.role === "bgsub") ?? files.find((f) => f.role === "raw") ?? files.find((f) => UNITS[f.role]);
 const files = [];
 const list = $("#file-list");
 const nextButton = $("#step-files [data-next]");
@@ -545,7 +550,9 @@ function filesProblem() {
   const uncommented = others().find((f) => !f.note?.trim());
   if (uncommented) return `Write a comment for "${uncommented.file.name}".`;
   if (!editing && !mainFile() && !files.some((f) => f.state === "reading")) {
-    return files.length ? "Choose which file is the spectrum: raw data or background subtracted." : "Add your spectrum file.";
+    return files.length
+      ? `Choose which file is the spectrum: raw data, background subtracted${Object.keys(UNITS).length ? ", or processed in oscillator strength or optical density per nm" : ""}.`
+      : "Add your spectrum file.";
   }
   return null;
 }
@@ -556,7 +563,7 @@ function syncInputs() {
   const main = mainFile();
   const raw = files.find((f) => f.role === "raw");
   const chosen = { file: main, variant_raw_file: raw === main ? null : raw };
-  for (const [role, name] of Object.entries(INPUTS)) chosen[name] = files.find((f) => f.role === role);
+  for (const [role, name] of Object.entries(INPUTS)) chosen[name] = files.find((f) => f.role === role && f !== main);
   OTHER_SLOTS.forEach((code, i) => {
     const f = others()[i];
     chosen[`${code}_file`] = f;
@@ -568,7 +575,8 @@ function syncInputs() {
     if (entry) dt.items.add(entry.file);
     field(name).files = dt.files;
   }
-  if (main) field("background_subtracted").value = main.role === "bgsub" ? "1" : "0";
+  if (main) field("background_subtracted").value = { bgsub: "1", raw: "0" }[main.role] ?? "";
+  syncUnits(main);
   nextButton.disabled = !filesReady();
   nextButton.textContent = files.some((f) => f.state === "reading") ? "Checking files…" : "Continue";
   const hint = $("#files-blocked");
@@ -577,12 +585,29 @@ function syncInputs() {
   syncSubmit();
 }
 
+// A processed spectrum's role sets its units. When it stops being the spectrum, units it set go back to the file's own.
+let roleUnits = null;
+function syncUnits(main) {
+  const select = field("intensity_units");
+  const units = UNITS[main?.role] ?? null;
+  if (units && select.value !== units) {
+    select.value = units;
+    markFilled("intensity_units");
+  } else if (!units && roleUnits && select.value === roleUnits) {
+    select.value = main?.result?.intensity_units ?? "counts";
+  }
+  roleUnits = units;
+}
+
 const looksLowLoss = (r) => r?.points !== undefined && r.energy_min < 10 && r.energy_max <= 200;
-// Raw counts are never negative; the noise on a background-subtracted pre-edge dips below zero.
-const guessMain = (f) => (f.result?.findings?.some((x) => x.code === "negative_counts") ? "bgsub" : "raw");
+// A file that states units of a processed version is that version. Otherwise: raw counts are never negative, and
+// the noise on a background-subtracted pre-edge dips below zero.
+const guessMain = (f) =>
+  Object.keys(UNITS).find((role) => UNITS[role] === f.result?.intensity_units) ??
+  (f.result?.findings?.some((x) => x.code === "negative_counts") ? "bgsub" : "raw");
 
 /**
- * Roles the submitter has not chosen: the first spectrum (raw or background subtracted), then a low-loss, then a companion.
+ * Roles the submitter has not chosen: the first spectrum (raw, background subtracted or a version in its own units), then a low-loss, then a companion.
  * Other spectra get no role, so the form asks what they are rather than guess that they are versions of the first.
  */
 function assignRoles() {
@@ -888,7 +913,7 @@ function guessType(f) {
 /** Pre-fill the form from what a file says, without overwriting anything typed. */
 function applyResult(f) {
   const r = f.result;
-  if (!r || !f.role || f.current || isVariant(f.role) || (f.role === "raw" && f !== mainFile())) return;
+  if (!r || !f.role || f.current || ((isVariant(f.role) || f.role === "raw") && f !== mainFile())) return;
   const source = f.role === "companion" ? "companion" : "file";
   prefill("beam_energy", r.meta.beam_energy_kv, source);
   prefill("convergence", r.meta.convergence_mrad, source);

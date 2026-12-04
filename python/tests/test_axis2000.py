@@ -22,7 +22,7 @@ def test_reduced_polyaniline_fills_the_form():
                         "doi": "10.1021/ac048077",
                         "authors": "D. Guay, J. Stewart-Ornstein, X. Zhang and A.P. Hitchcock",
                         "title": "in situ spatial and time resolved studies of electrochemical reactions by scanning transmission X-ray microscopy"}
-    assert h["intensity_units"] == "mu" and h["xas"]["formula"] == "C12H10N2"
+    assert h["intensity_units"] == "optical_density_per_nm" and h["xas"]["formula"] == "C12H10N2"
     assert "Adam Hitchcock" not in str({k: v for k, v in h.items() if k != "ref"})
 
 

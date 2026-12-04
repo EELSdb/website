@@ -31,7 +31,7 @@ A field with no value is `null`.
 - `type`: `coreloss`, `lowloss`, `zeroloss` or `xrayabs`.
 - `technique`: `eels` or `xas`.
 - `phase`: `solid`, `liquid` or `gas`.
-- `intensity_units`: `counts`, `oscillator_strength`, `mu`, `optical_density` or `normalised`.
+- `intensity_units`: `counts`, `oscillator_strength`, `mu`, `optical_density`, `optical_density_per_nm` or `normalised`.
 - `formula`: The chemical formula as the contributor typed it, for example `alpha-Fe2O3`.
 - `elements`: Element symbols, for example `["Fe", "O"]`.
 - `edges`: Edges as `{"element": "Fe", "edge": "L2,3"}`. An edge is one of `K`, `L1`, `L2,3`, `L2`, `L3`, `M1`, `M2,3`, `M4,5`, `M`, `N2,3`, `N4,5`, `N6,7`, `O2,3` or `O4,5`.

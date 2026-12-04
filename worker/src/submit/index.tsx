@@ -6,7 +6,7 @@ import { requireUser, type AppEnv, type User } from "../auth";
 import { ELEMENTS } from "../elements";
 import NAMES from "../element-names.json";
 import { AccountLayout, Layout, RESEND_SCRIPT, TYPE_NAMES } from "../pages/layout";
-import { BEAM_ENERGIES, COMPANION_EXTENSIONS, MAX_FILE_BYTES, MAX_NOTE, OTHER_CODES, SPECTRUM_EXTENSIONS, UNIT_LABELS, VARIANTS, SHARED_FIELDS, cleanBrowserChecks, collectUploads, parseForm, sharedValues } from "./form";
+import { BEAM_ENERGIES, COMPANION_EXTENSIONS, MAX_FILE_BYTES, MAX_NOTE, OTHER_CODES, SPECTRUM_EXTENSIONS, UNIT_LABELS, VARIANTS, VARIANT_UNITS, SHARED_FIELDS, cleanBrowserChecks, collectUploads, parseForm, sharedValues } from "./form";
 import { createSpectrum, instrumentOk, storeFile } from "./store";
 import { DEFAULT_LICENCE, licenceOf } from "../api/metadata";
 import { loadBundle } from "../api/format";
@@ -378,7 +378,7 @@ export function SubmitPage(props: {
                   <p class="hint">Each as its own file. If the spectrum file is background subtracted, add its raw data here.</p>
                   {Object.entries(VARIANTS).map(([code, label]) => (
                     <Field name={`variant_${code}_file`} label={label} errors={errors}>
-                      <input id={`f-variant_${code}_file`} name={`variant_${code}_file`} type="file" accept={accept} />
+                      <input id={`f-variant_${code}_file`} name={`variant_${code}_file`} type="file" accept={accept} data-units={VARIANT_UNITS[code]} />
                     </Field>
                   ))}
                   <p class="hint">

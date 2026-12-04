@@ -31,5 +31,5 @@ People who want to know more about how a spectrum was measured should be able to
 ## Consequences
 
 - Contributors get email from people they do not know. The switch is on by default so that questions about spectra reach someone; the footer of every message says how to turn it off.
-- Anyone who makes an account can read the address of every account made on the new site that has not turned `show_email` off. Migrated accounts start hidden: `export_accounts.py` writes `show_email = 0`, and migration 0034 sets it for accounts already imported.
+- Anyone who makes an account can read the address of every account made on the new site that has not turned `show_email` off. Migrated accounts start hidden: `export_accounts.py` writes `show_email = 0`.
 - The messages count towards the site's email caps ([ADR 0022](/docs/adr/0022-email-and-contact/)). The per-sender limit and Turnstile keep that small.

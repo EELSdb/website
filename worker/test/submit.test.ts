@@ -311,6 +311,25 @@ describe("X-ray absorption", () => {
     expect(page).toContain("Si 111");
   });
 
+  it("stores optical density per nm, as the spectrum's units or as a processed version", async () => {
+    const cookie = await sessionFor({ id: 6000010, display_name: "Xas Person" }, { email: true });
+    const send = async (units: string, od1?: File) => {
+      const fd = new FormData();
+      for (const [k, v] of Object.entries({ title: "CO2 O 1s", type: "xrayabs", formula: "CO2", edges: "O_K", intensity_units: units, agreement: "1" })) fd.append(k, v);
+      fd.append("file", new File([XDI], "co2.xdi"));
+      if (od1) fd.append("variant_od_per_nm_file", od1);
+      const res = await postSubmit(cookie, fd);
+      expect(res.status).toBe(302);
+      return Number(new URL(res.headers.get("location")!, "https://x").searchParams.get("submitted"));
+    };
+    const alone = await send("optical_density_per_nm");
+    expect(await env.DB.prepare("SELECT intensity_units FROM spectra WHERE id = ?").bind(alone).first("intensity_units")).toBe("optical_density_per_nm");
+
+    const both = await send("optical_density", new File([XDI], "co2-od1.xdi"));
+    const { results } = await env.DB.prepare("SELECT role, variant FROM files WHERE spectrum_id = ? ORDER BY id").bind(both).all<any>();
+    expect(results.map((f) => [f.role, f.variant])).toEqual([["original", null], ["variant", "od_per_nm"]]);
+  });
+
   it("asks EELS or X-ray absorption before anything else", async () => {
     const cookie = await sessionFor({ id: 6000010, display_name: "Xas Person" }, { email: true });
     const html = await (await exports.default.fetch("https://eelsdb.eu/submit-data/", { headers: { Cookie: cookie } })).text();
@@ -486,6 +505,15 @@ describe("submitting another spectrum", () => {
     expect(next).not.toContain('value="Reduced film"');
     expect(next).toContain("Copying settings from <strong>Reduced film</strong>");
     expect(next).toContain('value="eels" required="" checked=""');
+  });
+
+  it("keeps X-ray absorption, so the EELS-only fields stay off", async () => {
+    const cookie = await sessionFor({ id: OWNER, display_name: "Copy Uploader" }, { email: true });
+    const { slug } = await submit(cookie, { title: "CO2 C 1s", type: "xrayabs", formula: "CO2", edges: "C_K" });
+    const next = await (await page(`/submit-data/?copy=${slug}`, cookie)).text();
+    expect(next).toContain('value="xas" required="" checked=""');
+    expect(next).toMatch(/<option value="xrayabs" selected="">/);
+    expect(next).toContain('<fieldset class="eels-only" disabled="">');
   });
 
   it("copies from someone else's spectrum only once it is published", async () => {

@@ -15,7 +15,7 @@ import { accessionId } from "../accession";
 export const FORMATS = ["msa", "csv", "json", "hspy", "xdi"] as const;
 const TYPES = { msa: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8", json: "application/json", hspy: "application/x-hdf5", xdi: "text/plain; charset=utf-8" };
 
-const UNITS: Record<string, string> = { counts: "counts", oscillator_strength: "oscillator strength", mu: "mu", optical_density: "optical density", normalised: "normalised" };
+const UNITS: Record<string, string> = { counts: "counts", oscillator_strength: "oscillator strength", mu: "mu", optical_density: "optical density", optical_density_per_nm: "optical density per nm", normalised: "normalised" };
 
 /** EMSA/MAS 1.0 as XY, so non-uniform energy axes stay exact, with the EELS header fields that are known. */
 export function toMsa(b: SpectrumBundle, x: number[], y: number[]) {

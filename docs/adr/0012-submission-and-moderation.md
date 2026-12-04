@@ -25,7 +25,7 @@ The contributor flow at `/submit-data/` has these steps:
 ### One spectrum per submission
 
 - A submission, and an upload, holds one spectrum. It can also hold other versions of it, related spectra of the same specimen with a comment ("Other"), a low-loss spectrum and a companion file.
-- The page gives a role only to the first spectrum file (raw data or background subtracted), a low-loss spectrum and a companion file. It never guesses that a second spectrum is a processed version of the first.
+- The page gives a role only to the first spectrum file (raw data, background subtracted, or a processed version in its own units), a low-loss spectrum and a companion file. It never guesses that a second spectrum is a processed version of the first.
 - Each other file shows "What is this file?" on its card, in the warning colour. The card says that a submission holds one spectrum: if the file is a different spectrum, the contributor removes it and submits it on its own afterwards.
 - The page never leaves out a file silently. A file without a role, including a file the page cannot accept, blocks the files step until the contributor chooses a role or removes the file. A note beside Continue names the file.
 - Each file is offered only the roles its extension allows.

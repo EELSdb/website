@@ -1,6 +1,5 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import migration from "../migrations/0019_profile_visibility.sql?raw";
 import { sessionFor } from "./helpers/session";
 
 const SITE = "https://eelsdb.eu";
@@ -128,20 +127,5 @@ describe("profiles", () => {
     const failed = await post("/account/settings/profile/", cookie, { display_name: "Hint User", username: `hint-${id}`, link_github: "not a handle!" });
     expect(failed.status).toBe(422);
     hints(await failed.text());
-  });
-
-  it("migration 0019 copies profile_public into all three switches", async () => {
-    await env.DB.exec("CREATE TABLE users (id INTEGER PRIMARY KEY, profile_public INTEGER NOT NULL DEFAULT 0)".replace("users", "mig_users"));
-    await env.DB.exec("INSERT INTO mig_users (id, profile_public) VALUES (1, 1), (2, 0)");
-    // D1 exec wants one statement per line.
-    for (const statement of migration.replaceAll("users", "mig_users").split(";").map((s) => s.replace(/^--.*$/gm, "").trim()).filter(Boolean)) {
-      await env.DB.prepare(statement).run();
-    }
-    const { results } = await env.DB.prepare("SELECT id, use_gravatar, show_details, show_links FROM mig_users ORDER BY id").all();
-    expect(results).toEqual([
-      { id: 1, use_gravatar: 1, show_details: 1, show_links: 1 },
-      { id: 2, use_gravatar: 0, show_details: 0, show_links: 0 },
-    ]);
-    await env.DB.exec("DROP TABLE mig_users");
   });
 });

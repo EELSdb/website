@@ -564,7 +564,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
               ["Energy range", s.min_energy_ev !== null && s.max_energy_ev !== null ? `${Number(s.min_energy_ev.toFixed(2))} – ${Number(s.max_energy_ev.toFixed(2))} eV` : null],
               ["Step", s.step_uniform === 0 ? "variable" : fmt(s.step_ev, "eV", 4)],
               ["Phase", s.phase !== "solid" ? s.phase : null],
-              ["Intensity", s.intensity_units !== "counts" ? s.intensity_units.replace("_", " ") : null],
+              ["Intensity", s.intensity_units !== "counts" ? s.intensity_units.replaceAll("_", " ") : null],
               [
                 "Submitter",
                 <a class="by" href={`/author/${s.author_slug}/`}>
