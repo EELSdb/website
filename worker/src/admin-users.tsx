@@ -176,7 +176,7 @@ async function renderUser(c: C, id: number, form?: { values: Record<string, stri
                 (SELECT COUNT(*) FROM spectra s WHERE s.owner_id = u.id AND s.status = 'draft') AS drafts
          FROM users u WHERE u.id = ?`,
       ).bind(id),
-      db.prepare("SELECT id, email, verified, is_primary FROM user_emails WHERE user_id = ? ORDER BY is_primary DESC, verified DESC, email").bind(id),
+      db.prepare("SELECT id, email, verified, is_primary, undeliverable_at FROM user_emails WHERE user_id = ? ORDER BY is_primary DESC, verified DESC, email").bind(id),
       db.prepare("SELECT provider, subject, email FROM identities WHERE user_id = ? ORDER BY provider, subject").bind(id),
       db.prepare(
         `SELECT t.enabled_at, (SELECT COUNT(*) FROM recovery_codes r WHERE r.user_id = t.user_id AND r.used_at IS NULL) AS codes_left

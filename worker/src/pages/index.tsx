@@ -31,6 +31,7 @@ import { authorSlug } from "../submit/store";
 import { decodeEntities } from "./entities";
 import { authorMarkdown, authorNews, markdownHeaders, spectrumMarkdown } from "./markdown";
 import { GRAVATAR_EMAIL_SQL, avatarUrl } from "../auth";
+import { MAIL_ADDRESS } from "../email";
 import { drafts } from "../submit/drafts";
 import { og } from "../og/index";
 import { unsubscribe } from "../email-summaries/unsubscribe";
@@ -238,7 +239,7 @@ async function authorPage(c: C) {
   const db = c.env.DB;
   const person = await db.prepare(
     `SELECT u.id, u.display_name, u.job_title, u.affiliation, (SELECT i.subject FROM identities i WHERE i.user_id = u.id AND i.provider = 'orcid') AS orcid, u.links_json, u.use_gravatar, u.avatar_key, u.role,
-            u.allow_contact, u.show_email, ${GRAVATAR_EMAIL_SQL} AS address
+            u.allow_contact, u.show_email, ${GRAVATAR_EMAIL_SQL} AS address, (${MAIL_ADDRESS}) AS mail_address
      FROM users u WHERE u.slug = ?`,
   ).bind(slug).first<any>();
   if (!person) {
@@ -257,7 +258,7 @@ async function authorPage(c: C) {
   const viewer = c.get("user");
   const own = !!person && viewer?.id === person.id;
   const edit = own ? "/account/settings/profile/" : person && viewer?.role === "admin" ? `/admin/users/${person.id}/` : null;
-  const contactable = !!person?.allow_contact && !!person.address && !own;
+  const contactable = !!person?.allow_contact && !!person.mail_address && !own;
   const shownEmail = viewer && person?.show_email ? person.address : null;
   const facts = (person ? [person.job_title, person.affiliation] : []).filter(Boolean).join(" · ");
   return c.html(

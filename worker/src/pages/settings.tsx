@@ -72,7 +72,7 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
   const user = c.get("user")!;
   const db = c.env.DB;
   const [{ results: emails }, { results: identities }, { results: pw }, { results: totpRows }, { results: passkeys }, { results: tokens }] = await db.batch<any>([
-    db.prepare("SELECT id, email, verified, is_primary FROM user_emails WHERE user_id = ? ORDER BY is_primary DESC, verified DESC, email").bind(user.id),
+    db.prepare("SELECT id, email, verified, is_primary, undeliverable_at FROM user_emails WHERE user_id = ? ORDER BY is_primary DESC, verified DESC, email").bind(user.id),
     db.prepare("SELECT provider, subject, email FROM identities WHERE user_id = ? ORDER BY provider").bind(user.id),
     db.prepare("SELECT password_hash IS NOT NULL AS has, mfa_all_methods FROM users WHERE id = ?").bind(user.id),
     db.prepare(
@@ -164,11 +164,11 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
               <input type="hidden" name="next" value={`${pageUrl("emails")}?notice=email-summary#email-summaries`} />
               <input type="hidden" name="on" value="0" />
               <label class="check"><input type="checkbox" name="on" value="1" checked={!!user.email_summary} /> Email me a summary of new spectra and news</label>
-              <p class="hint">At most one email a month, sent to your primary address ({emailSummaryAddress}) and only when something new was published. Every summary email has a one-click unsubscribe link.</p>
+              <p class="hint">At most one email a month, sent to {emailSummaryAddress} and only when something new was published. Every summary email has a one-click unsubscribe link.</p>
               <div><button class="button secondary" type="submit">Save</button></div>
             </form>
           ) : (
-            <p class="hint">Summary emails need a confirmed email address. Confirm one above to turn them on.</p>
+            <p class="hint">Summary emails need a confirmed email address that receives mail. Add or confirm one above to turn them on.</p>
           )}
         </section>
 </>
@@ -498,10 +498,10 @@ settings.get("/account/emails/verify/:token/", requireUser, async (c) => {
     // The unique index on confirmed addresses: another account confirmed it first.
     return back(c, "emails", "verify-failed");
   }
-  // A confirmed address takes over from an unconfirmed primary.
+  // A confirmed address takes over from a primary that is unconfirmed or undeliverable.
   await db.prepare(
     `UPDATE user_emails SET is_primary = CASE WHEN id = ?1 THEN 1 ELSE 0 END
-     WHERE user_id = ?2 AND NOT EXISTS (SELECT 1 FROM user_emails WHERE user_id = ?2 AND is_primary = 1 AND verified = 1)`,
+     WHERE user_id = ?2 AND NOT EXISTS (SELECT 1 FROM user_emails WHERE user_id = ?2 AND is_primary = 1 AND verified = 1 AND undeliverable_at IS NULL)`,
   ).bind(row, user.id).run();
   // Confirming an address proves it is theirs, so the migrated account that used it (and its spectra) joins this one.
   const migrated = await unclaimedAccountForEmail(db, found.email);

@@ -139,12 +139,16 @@ export function Layout(props: {
             <>
               <div class="email-banner" role="region" aria-label="Confirm your email address">
                 <div class="wrap">
-                  {emailBanner.address ? (
+                  {emailBanner.bounced ? (
+                    <p>Email to {emailBanner.address} cannot be delivered. Please add an address that works.</p>
+                  ) : emailBanner.address ? (
                     <p aria-live="polite">Confirm your email address: we sent a link to {emailBanner.address}.</p>
                   ) : (
                     <p>Add an email address so we can send you sign-in links and news about your submissions.</p>
                   )}
-                  {emailBanner.address ? (
+                  {emailBanner.bounced ? (
+                    <a class="button" href="/account/settings/emails/">Email settings</a>
+                  ) : emailBanner.address ? (
                     <form class="resend" method="post" action={`/account/settings/emails/${emailBanner.id}/send/`}>
                       <input type="hidden" name="next" value={props.path || "/account/"} />
                       <button class="button" type="submit">Send it again</button>

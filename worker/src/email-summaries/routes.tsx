@@ -5,7 +5,7 @@ import { AccountLayout, type Notice } from "../pages/layout";
 import { getSettings, logChange, setSetting } from "../settings";
 import { MONTH, emailSummaryMonths, monthEmailSummary, type EmailSummaryMonth } from "./data";
 import { sendEmailSummary } from "./send";
-import { EMAIL_SUMMARY_ADDRESS } from "./subscription";
+import { MAIL_ADDRESS } from "../email";
 
 /** The summary-email switch and test sends, for admins. Mounted inside the staff area. */
 export const emailSummaryAdmin = new Hono<AppEnv>();
@@ -40,9 +40,9 @@ emailSummaryAdmin.get("/admin/email-summaries/", async (c) => {
   const db = c.env.DB;
   const [settings, counts, months, me, { results: summaries }] = await Promise.all([
     getSettings(db),
-    db.prepare(`SELECT COUNT(*) AS readers, SUM(NOT EXISTS (${EMAIL_SUMMARY_ADDRESS})) AS unconfirmed FROM users u WHERE u.email_summary = 1`).first<{ readers: number; unconfirmed: number | null }>(),
+    db.prepare(`SELECT COUNT(*) AS readers, SUM(NOT EXISTS (${MAIL_ADDRESS})) AS unconfirmed FROM users u WHERE u.email_summary = 1`).first<{ readers: number; unconfirmed: number | null }>(),
     emailSummaryMonths(db),
-    db.prepare(`SELECT (${EMAIL_SUMMARY_ADDRESS}) AS email FROM users u WHERE u.id = ?`).bind(c.get("user")!.id).first<string | null>("email"),
+    db.prepare(`SELECT (${MAIL_ADDRESS}) AS email FROM users u WHERE u.id = ?`).bind(c.get("user")!.id).first<string | null>("email"),
     db.prepare(
       `SELECT d.month, d.created_at, COUNT(ds.user_id) AS recipients, COUNT(ds.sent_at) AS sent
        FROM email_summaries d LEFT JOIN email_summary_sends ds ON ds.month = d.month GROUP BY d.month ORDER BY d.month DESC LIMIT 24`,
@@ -62,7 +62,7 @@ emailSummaryAdmin.get("/admin/email-summaries/", async (c) => {
         {notice && <p class={`notice ${notice[0]}`} role="status">{notice[1]}</p>}
         <p>
           {plural(readers, "person has", "people have")} summary emails turned on
-          {unconfirmed > 0 ? `; ${unconfirmed} of them ${unconfirmed === 1 ? "has" : "have"} no confirmed address yet and get${unconfirmed === 1 ? "s" : ""} nothing` : ""}.{" "}
+          {unconfirmed > 0 ? `; ${unconfirmed} of them ${unconfirmed === 1 ? "has" : "have"} no confirmed address that receives mail, and get${unconfirmed === 1 ? "s" : ""} nothing` : ""}.{" "}
           <a href="/email-summaries/">See every month on the web</a>.
         </p>
 

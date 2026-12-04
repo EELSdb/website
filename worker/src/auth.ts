@@ -2,7 +2,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { SIGN_IN_METHODS, getSettings, twoStepRequired, type Settings, type SwitchableMethod } from "./settings";
 import { hasTwoStep } from "./totp";
-import { EMAIL_SUMMARY_ADDRESS } from "./email-summaries/subscription";
+import { MAIL_ADDRESS } from "./email";
 
 export type User = { id: number; display_name: string; role: string; slug: string | null; orcid: string | null; licence: string | null; avatar: string | null; avatar_key?: string | null; theme: "system" | "light" | "dark"; needs_2fa?: boolean;
   /** An ordinary user (or a staff member acting as one) with no two-step sign-in while "all other users" must have it: every account page sends them to settings. */
@@ -11,8 +11,8 @@ export type User = { id: number; display_name: string; role: string; slug: strin
   orcid_prompt?: "ask" | "required";
   /** ORCID is the only way to sign in that is on, so the banner cannot be hidden. */
   orcid_only?: boolean;
-  /** No confirmed address: `id` and `address` are the best unconfirmed one, null when the account has none. */
-  email_prompt?: { id: number | null; address: string | null };
+  /** No confirmed address: `id` and `address` are the best unconfirmed one, null when the account has none. `bounced`: the primary address is confirmed but marked undeliverable. */
+  email_prompt?: { id: number | null; address: string | null; bounced?: boolean };
   email_summary?: number;
   /** The confirmed address that summary emails go to, if any. */
   email_summary_address?: string | null;
@@ -205,22 +205,24 @@ export const loadUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (token) {
     const row = await c.env.DB.prepare(
       `SELECT u.id, u.display_name, u.role, u.slug, u.orcid, u.licence, u.theme, u.avatar_key, u.use_gravatar, u.email_summary,
-              (${EMAIL_SUMMARY_ADDRESS}) AS email_summary_address,
+              (${MAIL_ADDRESS}) AS email_summary_address,
               (SELECT e.email FROM user_emails e WHERE e.user_id = u.id ORDER BY e.is_primary DESC, e.verified DESC, e.id LIMIT 1) AS email,
               (EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = u.id AND t.enabled_at IS NOT NULL) OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)) AS has_2fa,
               (SELECT e.id FROM user_emails e WHERE e.user_id = u.id ORDER BY e.is_primary DESC, e.verified DESC, e.id LIMIT 1) AS email_id,
               ${GRAVATAR_EMAIL_SQL} AS gravatar_email,
               EXISTS (SELECT 1 FROM user_emails e WHERE e.user_id = u.id AND e.verified = 1) AS email_confirmed,
+              (SELECT e.email FROM user_emails e WHERE e.user_id = u.id AND e.is_primary = 1 AND e.verified = 1 AND e.undeliverable_at IS NOT NULL) AS bounced_email,
               EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'orcid') AS orcid_linked
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ? AND s.expires_at > ?`,
     )
       .bind(await sha256(token), new Date().toISOString())
-      .first<Omit<User, "avatar"> & { use_gravatar: number; email: string | null; email_summary_address: string | null; gravatar_email: string | null; has_2fa: number; orcid_linked: number; email_id: number | null; email_confirmed: number }>();
+      .first<Omit<User, "avatar"> & { use_gravatar: number; email: string | null; email_summary_address: string | null; gravatar_email: string | null; has_2fa: number; orcid_linked: number; email_id: number | null; email_confirmed: number; bounced_email: string | null }>();
     if (row) {
-      const { email, email_id, email_confirmed, gravatar_email, has_2fa, orcid_linked, use_gravatar, ...rest } = row;
+      const { email, email_id, email_confirmed, bounced_email, gravatar_email, has_2fa, orcid_linked, use_gravatar, ...rest } = row;
       user = { ...rest, avatar: await avatarUrl(rest.avatar_key ?? null, gravatar_email, use_gravatar) };
       if (!email_confirmed) user.email_prompt = { id: email_id, address: email };
+      else if (bounced_email) user.email_prompt = { id: null, address: bounced_email, bounced: true };
       const settings = await getSettings(c.env.DB);
       if (!orcid_linked && PROVIDERS.orcid.configured(c.env)) {
         const on = methodsFrom(c.env, settings);

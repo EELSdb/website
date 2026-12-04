@@ -65,6 +65,7 @@ The repository does not contain the spectrum files. They live in `data/cache/` a
 4. Set up the redirects. `/forum/…`, `/jobs/…` and `/registered-users/` return 410. `/wp-login.php` redirects to the new sign-in.
 5. Before you deploy, set up these items:
    - `EMAIL_PROVIDER=cloudflare` and `EMAIL_FROM=info@eelsdb.eu`, as `env.dev` sets them. `eelsdb.eu` is already onboarded for Email Sending, and the account has Workers Paid, which email sending needs.
+   - The queue for email bounces ([ADR 0022](/docs/adr/0022-email-and-contact/)), which the deploy needs: `npx wrangler queues create eelsdb-email-events`, then `npx wrangler queues subscription create eelsdb-email-events --source email.sending --zone-id <eelsdb.eu zone ID> --domain eelsdb.eu --events message.bounced,message.complained`.
    - Real Turnstile keys.
    - OAuth client IDs.
    - A Cloudflare API token with only the Account Analytics Read permission. Set it and the account ID as the secrets `ANALYTICS_API_TOKEN` and `ANALYTICS_ACCOUNT_ID`, so the daily cron copies usage counts into D1 ([ADR 0037](/docs/adr/0037-usage-analytics/)).

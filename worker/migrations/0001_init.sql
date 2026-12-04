@@ -57,6 +57,7 @@ CREATE TABLE user_emails (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   failures INTEGER NOT NULL DEFAULT 0,  -- sends in a row refused because the address bounced or complained
   first_failed_at TEXT,
+  undeliverable_at TEXT,                -- a hard bounce, a complaint or refusals over 30 days; summaries and Contact skip it
   UNIQUE (user_id, email)
 );
 CREATE UNIQUE INDEX user_emails_one_primary ON user_emails(user_id) WHERE is_primary = 1;

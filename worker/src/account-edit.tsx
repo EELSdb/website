@@ -15,7 +15,7 @@ export const AVATAR_TYPES: [ext: string, type: string, magic: (b: Uint8Array) =>
 ];
 
 export type Profile = Record<string, string>;
-export type EmailRow = { id: number; email: string; verified: number; is_primary: number };
+export type EmailRow = { id: number; email: string; verified: number; is_primary: number; undeliverable_at?: string | null };
 
 export const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -375,6 +375,7 @@ export function EmailList(props: { emails: EmailRow[]; base: string; extra?: (e:
           <span class="email-tags">
             {e.is_primary ? <span class="tag tag-primary">Primary</span> : null}
             {e.verified ? <span class="tag">Confirmed</span> : <span class="tag tag-pending">Not confirmed</span>}
+            {e.undeliverable_at ? <span class="tag tag-pending" title={`Marked on ${e.undeliverable_at.slice(0, 10)}: mail to it bounced, or was reported as spam`}>Mail bounces</span> : null}
           </span>
           <span class="email-actions">
             {e.verified && !e.is_primary ? (

@@ -7,6 +7,7 @@ import { deleteExpiredPasswordChanges } from "./pages/settings";
 import { rollupUsage } from "./usage";
 import { runEmailSummary } from "./email-summaries/send";
 import { IS_PRODUCTION, apiPath } from "./site";
+import { handleEmailEvent, type EmailEvent } from "./email";
 
 // No full Content-Security-Policy yet: Pyodide (wasm) and Turnstile need careful allowances.
 const SECURITY_HEADERS = {
@@ -40,4 +41,8 @@ export default {
     ctx.waitUntil(rollupUsage(env, controller.scheduledTime));
     ctx.waitUntil(runEmailSummary(env, new Date(controller.scheduledTime)));
   },
-} satisfies ExportedHandler<Env>;
+  // Bounce and complaint events of Email Sending. A throw retries the whole batch.
+  async queue(batch, env) {
+    for (const m of batch.messages) await handleEmailEvent(env.DB, m.body);
+  },
+} satisfies ExportedHandler<Env, EmailEvent>;

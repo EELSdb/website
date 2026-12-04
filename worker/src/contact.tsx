@@ -1,7 +1,7 @@
 import { Hono } from "hono";
-import { GRAVATAR_EMAIL_SQL, requireUser, type AppEnv, type User } from "./auth";
+import { requireUser, type AppEnv, type User } from "./auth";
 import { HAS_PAGE_SQL } from "./pages/profile";
-import { emailIsLogOnly, sendEmail } from "./email";
+import { MAIL_ADDRESS, emailIsLogOnly, sendEmail } from "./email";
 import { getSettings, twoStepRequired } from "./settings";
 import { AccountLayout, Avatar, Layout } from "./pages/layout";
 import { turnstileOk } from "./turnstile";
@@ -203,9 +203,9 @@ contact.post("/contact/", async (c) => {
 
 type Recipient = { id: number; display_name: string; slug: string; address: string };
 
-/** Someone with an author page who lets signed-in people contact them, and has a confirmed address to receive it. */
+/** Someone with an author page who lets signed-in people contact them, and has a confirmed address that receives mail. */
 const recipient = (db: D1Database, slug: string) =>
-  db.prepare(`SELECT u.id, u.display_name, u.slug, ${GRAVATAR_EMAIL_SQL} AS address FROM users u WHERE u.slug = ? AND u.allow_contact = 1 AND ${HAS_PAGE_SQL}`)
+  db.prepare(`SELECT u.id, u.display_name, u.slug, (${MAIL_ADDRESS}) AS address FROM users u WHERE u.slug = ? AND u.allow_contact = 1 AND ${HAS_PAGE_SQL}`)
     .bind(slug).first<Recipient>().then((r) => (r?.address ? r : null));
 
 function UserContactPage(props: { user: User; to: Recipient; from: string | null; message?: string; errors: Record<string, string>; siteKey?: string; logOnly: boolean }) {

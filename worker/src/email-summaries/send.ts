@@ -1,9 +1,8 @@
-import { sendEmail } from "../email";
+import { MAIL_ADDRESS, sendEmail } from "../email";
 import { getSettings } from "../settings";
 import { SITE, SITE_HOST } from "../site";
 import { emailSummaryData, previousMonth } from "./data";
 import { renderEmailSummary } from "./render";
-import { EMAIL_SUMMARY_ADDRESS } from "./subscription";
 import type { EmailSummaryData } from "./types";
 
 // Each send is a few subrequests; this keeps one cron run well inside the Workers limit. A larger list finishes the next day.
@@ -28,7 +27,7 @@ export async function buildEmailSummary(db: D1Database, month: string) {
   if (!data.news.length && !data.spectra) return false;
   const [made] = await db.batch([
     db.prepare("INSERT INTO email_summaries (month, data_json) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(month, JSON.stringify(data)),
-    db.prepare(`INSERT OR IGNORE INTO email_summary_sends (month, user_id) SELECT ?, u.id FROM users u WHERE u.email_summary = 1 AND EXISTS (${EMAIL_SUMMARY_ADDRESS})`).bind(month),
+    db.prepare(`INSERT OR IGNORE INTO email_summary_sends (month, user_id) SELECT ?, u.id FROM users u WHERE u.email_summary = 1 AND EXISTS (${MAIL_ADDRESS})`).bind(month),
   ]);
   return made.meta.changes > 0;
 }
@@ -37,7 +36,7 @@ export async function buildEmailSummary(db: D1Database, month: string) {
 export async function sendWaiting(env: Env) {
   const db = env.DB;
   const { results } = await db.prepare(
-    `SELECT ds.month, ds.user_id, u.email_summary, u.email_summary_token AS token, (${EMAIL_SUMMARY_ADDRESS}) AS email
+    `SELECT ds.month, ds.user_id, u.email_summary, u.email_summary_token AS token, (${MAIL_ADDRESS}) AS email
      FROM email_summary_sends ds JOIN users u ON u.id = ds.user_id WHERE ds.sent_at IS NULL ORDER BY ds.month, ds.user_id LIMIT ?`,
   ).bind(EMAIL_SUMMARY_BATCH).all<{ month: string; user_id: number; email_summary: number; token: string | null; email: string | null }>();
   const content = new Map<string, EmailSummaryData>();
