@@ -422,7 +422,7 @@ export function SubmitPage(props: {
                 {input("formula", v, { required: true, "data-symbols": [...ELEMENTS].join(" "), "aria-describedby": "formula-warning" })}
                 <p class="formula-warning" id="formula-warning" aria-live="polite" hidden></p>
               </Field>
-              <Field name="elements" label="Elements" errors={errors} hint="Filled from the formula; correct it if needed.">{input("elements", v, { placeholder: "Fe, O", "data-names": JSON.stringify(NAMES) })}</Field>
+              <Field name="elements" label="Elements" errors={errors} hint="Every element in the specimen, filled in from the formula. The edges you measured go in Edges.">{input("elements", v, { placeholder: "Fe, O", "data-names": JSON.stringify(NAMES) })}</Field>
               <Field name="edges" label="Edges" errors={errors} hint='Separate with semicolons, for example "Fe_L2,3; O_K" or "C 1s; N 1s".'>{input("edges", v)}</Field>
               <Field name="keywords" label="Keywords" errors={errors} hint="Comma-separated.">{input("keywords", v)}</Field>
             </div>

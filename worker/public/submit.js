@@ -526,6 +526,8 @@ for (const input of $$(".variant-files input[type=file]:not([data-other])", form
 const OTHER_SLOTS = $$(".variant-files input[data-other]", form).map((input) => input.name.replace(/_file$/, ""));
 if (OTHER_SLOTS.length) ROLES.other = "Other (with a comment)";
 Object.assign(ROLES, { lowloss: "Companion low-loss (for thickness and deconvolution)", companion: "Companion file (beam settings)" });
+// X-ray absorption measured against I0 usually arrives as optical density, its least processed form.
+const roleLabel = (role) => (role === "raw" && technique() === "xas" ? "Raw data or optical density" : ROLES[role]);
 const others = () => files.filter((f) => f.role === "other");
 const isVariant = (role) => role?.startsWith("variant_");
 // An edit replaces the one spectrum file, so there raw and background subtracted take the same place.
@@ -550,9 +552,9 @@ function filesProblem() {
   const uncommented = others().find((f) => !f.note?.trim());
   if (uncommented) return `Write a comment for "${uncommented.file.name}".`;
   if (!editing && !mainFile() && !files.some((f) => f.state === "reading")) {
-    return files.length
-      ? `Choose which file is the spectrum: raw data, background subtracted${Object.keys(UNITS).length ? ", or processed in oscillator strength or optical density per nm" : ""}.`
-      : "Add your spectrum file.";
+    if (!files.length) return "Add your spectrum file.";
+    const choose = `Choose which file is the spectrum: ${roleLabel("raw").toLowerCase()}, background subtracted${Object.keys(UNITS).length ? ", or processed in oscillator strength or optical density per nm" : ""}.`;
+    return others().length ? `"Other" is for a related spectrum sent with this one, not for the spectrum itself. ${choose}` : choose;
   }
   return null;
 }
@@ -648,7 +650,7 @@ function paintCard(f) {
     if (!o.value) continue;
     const taken = o.value === "other" ? othersFull && f.role !== "other" : files.some((g) => g !== f && slot(g.role) === slot(o.value));
     o.disabled = !o.allowed || taken;
-    o.textContent = taken ? `${ROLES[o.value]} (already added)` : ROLES[o.value];
+    o.textContent = taken ? `${roleLabel(o.value)} (already added)` : roleLabel(o.value);
   }
   select.disabled = !!f.rejected || f.state === "reading";
   $(".file-status", f.card).textContent = f.status;
@@ -1385,7 +1387,7 @@ function review() {
       dl));
   };
   const current = !mainFile() && files.find((f) => f.current);
-  group("files", "Files", [...(current ? [["Spectrum file", `${current.file.name} (current file)`]] : []), ...used.map((f) => [ROLES[f.role], f.role === "other" ? `${f.file.name}: ${f.note?.trim()}` : f.file.name])]);
+  group("files", "Files", [...(current ? [["Spectrum file", `${current.file.name} (current file)`]] : []), ...used.map((f) => [roleLabel(f.role), f.role === "other" ? `${f.file.name}: ${f.note?.trim()}` : f.file.name])]);
   for (const s of visible()) {
     const id = s.dataset.step;
     if (["technique", "files", "review"].includes(id)) continue;
