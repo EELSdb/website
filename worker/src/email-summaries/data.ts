@@ -1,5 +1,5 @@
 import { decodeEntities } from "../pages/entities";
-import type { DigestData, DigestEdge, DigestGroup, DigestNews, DigestSpectrum } from "./types";
+import type { EmailSummaryData, EmailSummaryEdge, EmailSummaryGroup, EmailSummaryNews, EmailSummarySpectrum } from "./types";
 
 /** Up to this many new spectra, each gets a card; above it, tiles. */
 export const FEATURE_MAX = 3;
@@ -27,8 +27,8 @@ type Row = {
   doi: string | null; authors: string | null; journal: string | null; year: string | null; ref_title: string | null; freetext: string | null;
 };
 
-/** What the digest for a month holds (ADR 0039). Dates are UTC, as stored. */
-export async function digestData(db: D1Database, month: string): Promise<DigestData> {
+/** What the summary email for a month holds (ADR 0039). Dates are UTC, as stored. */
+export async function emailSummaryData(db: D1Database, month: string): Promise<EmailSummaryData> {
   const start = `${month}-01`;
   const end = monthEnd(month);
   const [news, spectra, edges, elements, newEdges, totals] = await db.batch<any>([
@@ -54,13 +54,13 @@ export async function digestData(db: D1Database, month: string): Promise<DigestD
     db.prepare("SELECT COUNT(*) AS spectra, COUNT(DISTINCT author_display) AS contributors FROM spectra WHERE status = 'published' AND published_at < ?").bind(end),
   ]);
 
-  const newSet = new Set(newEdges.results.map((e: DigestEdge) => `${e.element} ${e.edge}`));
-  const edgesOf = Map.groupBy(edges.results as (DigestEdge & { spectrum_id: number })[], (e) => e.spectrum_id);
+  const newSet = new Set(newEdges.results.map((e: EmailSummaryEdge) => `${e.element} ${e.edge}`));
+  const edgesOf = Map.groupBy(edges.results as (EmailSummaryEdge & { spectrum_id: number })[], (e) => e.spectrum_id);
   const rows = spectra.results as Row[];
   const byAuthor = [...Map.groupBy(rows, (r) => r.author_display ?? "").values()].sort((a, b) => b.length - a.length || (a[0].author_display ?? "").localeCompare(b[0].author_display ?? ""));
   const feature = rows.length <= FEATURE_MAX;
 
-  const groups: DigestGroup[] = byAuthor.map((rs, i) => {
+  const groups: EmailSummaryGroup[] = byAuthor.map((rs, i) => {
     const limit = feature ? rs.length : byAuthor.length === 1 ? TILES_ONE_CONTRIBUTOR : i >= CONTRIBUTORS_WITH_TILES ? 0 : i === 0 ? TILES_FIRST : TILES_NEXT;
     const kinds = [...Map.groupBy(rs, (r) => `${r.phase} ${r.type}`).values()]
       .map((k) => ({ phase: k[0].phase, type: k[0].type, n: k.length }))
@@ -76,7 +76,7 @@ export async function digestData(db: D1Database, month: string): Promise<DigestD
 
   return {
     month,
-    news: news.results.map((n: DigestNews & { legacy_v1: string | null }) => ({
+    news: news.results.map((n: EmailSummaryNews & { legacy_v1: string | null }) => ({
       slug: n.slug,
       title: n.title,
       // Archived articles keep their summary in legacy_v1 until someone saves them in the editor (ADR 0038).
@@ -105,7 +105,7 @@ function pick(rows: Row[], limit: number) {
   return out;
 }
 
-function spectrum(r: Row, edges: DigestEdge[], newSet: Set<string>): DigestSpectrum {
+function spectrum(r: Row, edges: EmailSummaryEdge[], newSet: Set<string>): EmailSummarySpectrum {
   const own = edges.map(({ element, edge }) => ({ element, edge }));
   return {
     slug: r.slug,
@@ -151,24 +151,24 @@ export function shortReference(r: Pick<Row, "doi" | "authors" | "journal" | "yea
   return text ? { text, doi: r.doi } : null;
 }
 
-export type DigestMonth = { month: string; spectra: number; news: number };
+export type EmailSummaryMonth = { month: string; spectra: number; news: number };
 
 /** Every month that has ended and had news or new spectra, newest first. */
-export async function digestMonths(db: D1Database, now = new Date()) {
+export async function emailSummaryMonths(db: D1Database, now = new Date()) {
   const { results } = await db.prepare(
     `SELECT month, SUM(spectra) AS spectra, SUM(news) AS news FROM (
        SELECT substr(published_at, 1, 7) AS month, COUNT(*) AS spectra, 0 AS news FROM spectra WHERE status = 'published' AND published_at IS NOT NULL GROUP BY 1
        UNION ALL
        SELECT substr(published_at, 1, 7), 0, COUNT(*) FROM news WHERE status = 'published' GROUP BY 1
      ) WHERE month < ? GROUP BY month ORDER BY month DESC`,
-  ).bind(now.toISOString().slice(0, 7)).all<DigestMonth>();
+  ).bind(now.toISOString().slice(0, 7)).all<EmailSummaryMonth>();
   return results;
 }
 
-/** The digest as it went out, or for a month that never had one sent, what it holds now; null when the month had nothing new. */
-export async function monthDigest(db: D1Database, month: string): Promise<DigestData | null> {
-  const json = await db.prepare("SELECT data_json FROM digests WHERE month = ?").bind(month).first<string>("data_json");
+/** The summary email as it went out, or for a month that never had one sent, what it holds now; null when the month had nothing new. */
+export async function monthEmailSummary(db: D1Database, month: string): Promise<EmailSummaryData | null> {
+  const json = await db.prepare("SELECT data_json FROM email_summaries WHERE month = ?").bind(month).first<string>("data_json");
   if (json) return JSON.parse(json);
-  const data = await digestData(db, month);
+  const data = await emailSummaryData(db, month);
   return data.news.length || data.spectra ? data : null;
 }

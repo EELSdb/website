@@ -12,8 +12,8 @@ const SIZES = {
   tile: { W: 524, H: 172, band: 36, bottom: 0, margin: 4, line: 2.4, font: 22, dash: "4.6 3.9", marker: 1.8, axis: false },
   plot: { W: 1072, H: 400, band: 44, bottom: 40, margin: 6, line: 3, font: 24, dash: "4.9 4.2", marker: 2, axis: true },
 };
-export type DigestKind = keyof typeof SIZES;
-export const DIGEST_SIZES = { tile: [524, 172], plot: [1072, 400] } as const;
+export type EmailSummaryKind = keyof typeof SIZES;
+export const EMAIL_SUMMARY_SIZES = { tile: [524, 172], plot: [1072, 400] } as const;
 
 /** At most two points (min and max) per pixel column, so one-sample spikes survive. */
 function decimate(x: number[], y: number[], columns: number): [number[], number[]] {
@@ -43,8 +43,8 @@ function axisTicks(x0: number, x1: number) {
   return inside.length > 6 ? inside.slice(0, 6) : inside;
 }
 
-/** The plot drawn on a digest card (`plot`) or tile (`tile`): transparent, with major edge markers and, on the card, an energy axis. */
-export function digestPlot(kind: DigestKind, type: string, elements: string[], data: [number[], number[]]) {
+/** The plot drawn on a summary-email card (`plot`) or tile (`tile`): transparent, with major edge markers and, on the card, an energy axis. */
+export function emailSummaryPlot(kind: EmailSummaryKind, type: string, elements: string[], data: [number[], number[]]) {
   const c = SIZES[kind];
   const [x, y] = decimate(data[0], data[1], c.W);
   const [x0, x1] = [data[0][0], data[0][data[0].length - 1]];

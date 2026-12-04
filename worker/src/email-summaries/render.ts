@@ -1,6 +1,6 @@
 import { formulaTokens } from "../pages/layout";
 import { SITE } from "../site";
-import type { DigestData, DigestEdge, DigestGroup, DigestNews, DigestRecipient, DigestSpectrum } from "./types";
+import type { EmailSummaryData, EmailSummaryEdge, EmailSummaryGroup, EmailSummaryNews, EmailSummaryRecipient, EmailSummarySpectrum } from "./types";
 
 type Pair = [light: string, dark: string];
 
@@ -116,8 +116,8 @@ function formulaHtml(formula: string | null) {
 
 const plainFormula = (formula: string | null) => (formula ? formulaTokens(formula).map(([, v]) => v).join("") : "");
 
-const edgeHtml = (x: DigestEdge) => `${e(x.element)} ${e(x.edge[0] ?? "")}` + (x.edge.length > 1 ? `<sub ${SUB}>${e(x.edge.slice(1))}</sub>` : "");
-const edgeText = (x: DigestEdge) => `${x.element} ${x.edge}`;
+const edgeHtml = (x: EmailSummaryEdge) => `${e(x.element)} ${e(x.edge[0] ?? "")}` + (x.edge.length > 1 ? `<sub ${SUB}>${e(x.edge.slice(1))}</sub>` : "");
+const edgeText = (x: EmailSummaryEdge) => `${x.element} ${x.edge}`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n0(n)} ${n === 1 ? one : many}`;
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
@@ -128,7 +128,7 @@ function listing(names: string[], cap = 3) {
   return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-function kindsText(kinds: DigestGroup["kinds"], count: number) {
+function kindsText(kinds: EmailSummaryGroup["kinds"], count: number) {
   if (kinds.length > 2) return plural(count, "spectrum", "spectra");
   const parts = kinds.map((k) => `${n0(k.n)} ${k.phase !== "solid" ? `${k.phase}-phase ` : ""}${typeAdj(k.type)}`);
   return parts.join(" and ") + (count === 1 ? " spectrum" : " spectra");
@@ -209,11 +209,11 @@ function typeDot(type: string) {
 }
 
 const formulaSpan = (formula: string | null) => (formula ? [`<span class="ink" style="color:${T.ink[0]};font-weight:500">${formulaHtml(formula)}</span>`] : []);
-const spectrumUrl = (t: DigestSpectrum) => `${SITE}/spectra/${encodeURIComponent(t.slug)}/`;
+const spectrumUrl = (t: EmailSummarySpectrum) => `${SITE}/spectra/${encodeURIComponent(t.slug)}/`;
 const authorUrl = (slug: string) => `${SITE}/author/${encodeURIComponent(slug)}/`;
-const range = (t: DigestSpectrum) => (t.min_energy_ev != null && t.max_energy_ev != null ? `${ev(t.min_energy_ev)}–${ev(t.max_energy_ev)} eV` : "");
+const range = (t: EmailSummarySpectrum) => (t.min_energy_ev != null && t.max_energy_ev != null ? `${ev(t.min_energy_ev)}–${ev(t.max_energy_ev)} eV` : "");
 
-function tile(t: DigestSpectrum) {
+function tile(t: EmailSummarySpectrum) {
   const url = spectrumUrl(t);
   const meta = [...formulaSpan(t.formula), typeDot(t.type)];
   const edges = t.edges.map(edgeText).join(", ") || "no edge";
@@ -224,11 +224,11 @@ function tile(t: DigestSpectrum) {
     `<tr><td style="padding:11px 13px 0">` +
     `<a class="ink" href="${url}" style="display:block;color:${T.ink[0]};text-decoration:none;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e(t.title)}</a>` +
     `<div class="mut" style="color:${T.muted[0]};font-size:13px;line-height:19px;padding-top:1px">${meta.join(" &middot; ")}</div>` +
-    `</td></tr><tr><td style="padding:6px 0 0"><a href="${url}"><img src="${SITE}/og/digest/tile/${encodeURIComponent(t.slug)}.png" width="258" alt="${e(alt)}" style="display:block;width:100%;max-width:258px;height:auto;border:0;border-radius:0 0 5px 5px;font-size:12px;color:${T.muted[0]}"></a></td></tr></table>`
+    `</td></tr><tr><td style="padding:6px 0 0"><a href="${url}"><img src="${SITE}/og/email-summaries/tile/${encodeURIComponent(t.slug)}.png" width="258" alt="${e(alt)}" style="display:block;width:100%;max-width:258px;height:auto;border:0;border-radius:0 0 5px 5px;font-size:12px;color:${T.muted[0]}"></a></td></tr></table>`
   );
 }
 
-function tilesGrid(ts: DigestSpectrum[]) {
+function tilesGrid(ts: EmailSummarySpectrum[]) {
   const out = ['<!--[if mso]><table role="presentation" width="532" cellpadding="0" cellspacing="0"><tr><![endif]-->'];
   ts.forEach((t, i) => {
     const left = i % 2 === 0;
@@ -247,7 +247,7 @@ function initials(name: string) {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-function groupBlock(g: DigestGroup, i: number, multi: boolean) {
+function groupBlock(g: EmailSummaryGroup, i: number, multi: boolean) {
   const av = AVATARS[i % 5][0];
   const name = g.slug ? `<a class="ink" href="${authorUrl(g.slug)}" style="color:${T.ink[0]};text-decoration:none">${e(g.name)}</a>` : e(g.name);
   const more =
@@ -268,7 +268,7 @@ function groupBlock(g: DigestGroup, i: number, multi: boolean) {
 const FEATURE_MAX = 3;
 const TABLE_MIN_ELEMENTS = 6;
 
-function featureCard(t: DigestSpectrum, g: DigestGroup, primary: boolean) {
+function featureCard(t: EmailSummarySpectrum, g: EmailSummaryGroup, primary: boolean) {
   const url = spectrumUrl(t);
   const meta = [...formulaSpan(t.formula), typeDot(t.type)];
   if (t.phase && t.phase !== "solid") meta.push(`${e(t.phase[0].toUpperCase() + t.phase.slice(1))} phase`);
@@ -303,7 +303,7 @@ function featureCard(t: DigestSpectrum, g: DigestGroup, primary: boolean) {
     `<a class="ink" href="${url}" style="font-size:20px;line-height:25px;font-weight:600;letter-spacing:-0.015em;color:${T.ink[0]};text-decoration:none">${e(t.title)}</a>` +
     `<div class="mut" style="padding-top:3px;font-size:14px;line-height:20px;color:${T.muted[0]}">${meta.join(" &middot; ")}</div>${firsts}` +
     `</td></tr>` +
-    `<tr><td style="padding:14px 0 0"><a href="${url}"><img src="${SITE}/og/digest/plot/${encodeURIComponent(t.slug)}.png" width="532" alt="${e(alt)}" style="display:block;width:100%;max-width:532px;height:auto;border:0;font-size:13px;color:${T.muted[0]}"></a></td></tr>` +
+    `<tr><td style="padding:14px 0 0"><a href="${url}"><img src="${SITE}/og/email-summaries/plot/${encodeURIComponent(t.slug)}.png" width="532" alt="${e(alt)}" style="display:block;width:100%;max-width:532px;height:auto;border:0;font-size:13px;color:${T.muted[0]}"></a></td></tr>` +
     `<tr><td class="cp" style="padding:16px 20px 20px">${desc}` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px">${details}</table>${action}</td></tr>` +
     `</table></td></tr>`
@@ -311,11 +311,11 @@ function featureCard(t: DigestSpectrum, g: DigestGroup, primary: boolean) {
 }
 
 const INTRO = "News and new spectra from EELSdb, the open database of electron energy-loss and X-ray absorption spectra.";
-const WHY = "A monthly digest of new spectra and news sent to registered users";
-const SETTINGS = `${SITE}/account/settings/emails/#digest`;
+const WHY = "A summary of new spectra and news, sent to registered users who asked for it";
+const SETTINGS = `${SITE}/account/settings/emails/#email-summaries`;
 const BROWSE_ALL = `${SITE}/spectra/?sort=published_at&order=desc`;
 
-const PREFIX = "EELSdb digest: ";
+const PREFIX = "EELSdb summary: ";
 const NEWS_SUBJECT_MAX = 60;
 
 const sentence = (x: string) => {
@@ -325,7 +325,7 @@ const sentence = (x: string) => {
 
 type Used = "news" | "spectra" | "counts";
 
-function spectraSentence(d: DigestData, featured: DigestSpectrum[], names: string[]) {
+function spectraSentence(d: EmailSummaryData, featured: EmailSummarySpectrum[], names: string[]) {
   const n = d.spectra;
   if (!n) return "";
   const ks = new Map(d.groups.flatMap((g) => g.kinds).map((k) => [`${k.phase}\0${k.type}`, k]));
@@ -347,7 +347,7 @@ function spectraSentence(d: DigestData, featured: DigestSpectrum[], names: strin
   return `${s}${n <= 3 ? ": " : ", including "}${listing(titles)}.`;
 }
 
-function subjectLine(d: DigestData, featured: DigestSpectrum[]): [string, Used] {
+function subjectLine(d: EmailSummaryData, featured: EmailSummarySpectrum[]): [string, Used] {
   const n = d.spectra;
   const month = monthName(d.month);
   const joined = d.news.length ? listing(d.news.map((a) => a.title), 99) : "";
@@ -360,7 +360,7 @@ function subjectLine(d: DigestData, featured: DigestSpectrum[]): [string, Used] 
   return [PREFIX + head, "counts"];
 }
 
-function previewText(d: DigestData, used: Used, featured: DigestSpectrum[], names: string[], limit = 150) {
+function previewText(d: EmailSummaryData, used: Used, featured: EmailSummarySpectrum[], names: string[], limit = 150) {
   const items = used === "news" ? [] : d.news.map((a) => sentence(a.title));
   const s = spectraSentence(d, featured, names);
   if (s) items.push(s);
@@ -373,7 +373,7 @@ function previewText(d: DigestData, used: Used, featured: DigestSpectrum[], name
   return out;
 }
 
-function newsItem(a: DigestNews, i: number) {
+function newsItem(a: EmailSummaryNews, i: number) {
   const url = `${SITE}/news/${encodeURIComponent(a.slug)}/`;
   return (
     `<tr><td class="px" style="padding:${i === 0 ? 24 : 40}px 32px 0">` +
@@ -394,7 +394,7 @@ const SHARE =
   `${button(`${SITE}/submit-data/`, "Share your spectra", true)}` +
   `</td></tr></table></td></tr>`;
 
-export function renderDigest(d: DigestData, to: DigestRecipient): { subject: string; preheader: string; html: string; text: string } {
+export function renderEmailSummary(d: EmailSummaryData, to: EmailSummaryRecipient): { subject: string; preheader: string; html: string; text: string } {
   const n = d.spectra;
   const month = monthName(d.month);
   const news = d.news;
@@ -404,7 +404,7 @@ export function renderDigest(d: DigestData, to: DigestRecipient): { subject: str
   const multi = d.groups.length > 1;
   const feature = n <= FEATURE_MAX;
   const shown = groups.reduce((s, g) => s + g.spectra.length, 0);
-  const featured = feature ? groups.flatMap((g) => g.spectra.map((t): [DigestSpectrum, DigestGroup] => [t, g])) : [];
+  const featured = feature ? groups.flatMap((g) => g.spectra.map((t): [EmailSummarySpectrum, EmailSummaryGroup] => [t, g])) : [];
   const featuredSpectra = featured.map(([t]) => t);
 
   const [subject, used] = subjectLine(d, featuredSpectra);
@@ -442,7 +442,7 @@ export function renderDigest(d: DigestData, to: DigestRecipient): { subject: str
   const footerLinks = [
     ...(to ? [`<a class="mut" href="${e(to.unsubscribeUrl)}" style="color:${T.muted[0]};text-decoration:underline">Unsubscribe</a>`] : []),
     settingsLink,
-    ...(to ? [`<a class="mut" href="${SITE}/digest/${e(d.month)}/" style="color:${T.muted[0]};text-decoration:underline">View in a browser</a>`] : []),
+    ...(to ? [`<a class="mut" href="${SITE}/email-summaries/${e(d.month)}/" style="color:${T.muted[0]};text-decoration:underline">View in a browser</a>`] : []),
   ].join(" &nbsp;&middot;&nbsp; ");
 
   const spacer = "&#8199;&#65279;&#847; ".repeat(60);
@@ -514,7 +514,7 @@ ${to ? `<p style="margin:0 0 8px">Sent to ${e(to.email)}.</p>\n` : ""}<p style="
   return { subject, preheader, html, text: textVersion(d, to, h1, lede, groups, rest, featured) };
 }
 
-function textVersion(d: DigestData, to: DigestRecipient, h1: string, lede: string, groups: DigestGroup[], rest: DigestGroup[], featured: [DigestSpectrum, DigestGroup][]) {
+function textVersion(d: EmailSummaryData, to: EmailSummaryRecipient, h1: string, lede: string, groups: EmailSummaryGroup[], rest: EmailSummaryGroup[], featured: [EmailSummarySpectrum, EmailSummaryGroup][]) {
   const n = d.spectra;
   const footer = [
     "Have spectra of your own? Upload a file in your browser. Your name stays on every spectrum you share.",

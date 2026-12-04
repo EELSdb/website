@@ -136,7 +136,7 @@ export default defineConfig({
         { label: 'Reference', items: ['reference/fields', ...openAPISidebarGroups, 'reference/harvesting'] },
         {
           label: 'About',
-          items: ['about', 'about/citation', 'about/logo', { label: 'Moderators', link: '/moderators/', attrs: { 'data-site-link': '' } }, 'about/contact'],
+          items: ['about', 'about/citation', 'about/logo', 'about/related', { label: 'Moderators', link: '/moderators/', attrs: { 'data-site-link': '' } }, 'about/contact'],
         },
         {
           label: 'Development',

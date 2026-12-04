@@ -11,7 +11,7 @@ const page = async (path: string) => {
 const rows = (html: string) => (html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1].match(/<tr>/g) ?? []).length;
 
 describe("pages", () => {
-  it("old addresses of pages on the docs site redirect there", async () => {
+  it("old addresses of moved pages redirect there", async () => {
     const moved: Record<string, string> = {
       "/about/": "/docs/about/",
       "/citation/": "/docs/about/citation/",
@@ -20,12 +20,15 @@ describe("pages", () => {
       "/brand/": "/docs/about/logo/",
       "/api/": "/docs/api/v1/",
       "/api/v2/": "/docs/api/v2/",
+      "/links/": "/docs/about/related/",
+      "/mailing-list/": "/email-summaries/",
     };
     for (const [from, to] of Object.entries(moved)) {
       const r = await page(from);
       expect(r.status, from).toBe(301);
       expect(r.res.headers.get("location")).toBe(to);
     }
+    expect((await page("/events/")).status).toBe(404);
   });
 
   it("moderators page lists admins and moderators in separate groups, without private details", async () => {

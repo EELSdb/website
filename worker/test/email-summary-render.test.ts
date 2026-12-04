@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { renderDigest } from "../src/digest/render";
-import type { DigestData } from "../src/digest/types";
+import { renderEmailSummary } from "../src/email-summaries/render";
+import type { EmailSummaryData } from "../src/email-summaries/types";
 
-const me = { email: "sam@example.org", unsubscribeUrl: "https://eelsdb.eu/digest/unsubscribe/TOKEN/" };
+const me = { email: "sam@example.org", unsubscribeUrl: "https://eelsdb.eu/email-summaries/unsubscribe/TOKEN/" };
 
-const MONTHS: Record<string, DigestData> = {
+const MONTHS: Record<string, EmailSummaryData> = {
  "burst": {
   "month": "2026-10",
   "news": [
@@ -526,9 +526,9 @@ const MONTHS: Record<string, DigestData> = {
   "month": "2023-10",
   "news": [
    {
-    "slug": "monthly-digest",
-    "title": "The monthly digest is back",
-    "summary": "EELSdb is sending a monthly email again, with the new spectra and news. It goes out only in months with something new.",
+    "slug": "summary-emails",
+    "title": "Summary emails are back",
+    "summary": "EELSdb is sending summary emails again, with the new spectra and news. They go out only in months with something new.",
     "published_at": "2023-10-02T10:00:00Z"
    }
   ],
@@ -1023,52 +1023,52 @@ const MONTHS: Record<string, DigestData> = {
 
 const EXPECTED: Record<string, { subject: string; preheader: string }> = {
  "burst": {
-  "subject": "EELSdb digest: Gas-phase spectra from Corex are now on EELSdb",
+  "subject": "EELSdb summary: Gas-phase spectra from Corex are now on EELSdb",
   "preheader": "666 new gas-phase core-loss spectra from Adam Hitchcock, including the first F K spectra on EELSdb."
  },
  "newsonly": {
-  "subject": "EELSdb digest: September news",
+  "subject": "EELSdb summary: September news",
   "preheader": "EELSdb has a new website, with ORCID sign-in, a simpler upload form and faster search across every spectrum."
  },
  "pair": {
-  "subject": "EELSdb digest: 2 new spectra in November",
+  "subject": "EELSdb summary: 2 new spectra in November",
   "preheader": "Two new core-loss spectra from Simon Hettler: MLC Nanotube (Y,La)S-TaS2 and MLC Nanotube (Y0.6La0.4)S-TaS2."
  },
  "quiet": {
-  "subject": "EELSdb digest: 2 news articles and 7 new spectra in May",
+  "subject": "EELSdb summary: 2 news articles and 7 new spectra in May",
   "preheader": "Compare up to six spectra in one plot. Help us fill in the details of older spectra."
  },
  "single": {
-  "subject": "EELSdb digest: The monthly digest is back",
+  "subject": "EELSdb summary: Summary emails are back",
   "preheader": "One new core-loss spectrum of (YS)1.2-TaS2, shared by Simon Hettler. It is the first spectrum of the Y L1 and Y L2,3 edges on EELSdb."
  },
  "typical": {
-  "subject": "EELSdb digest: 24 new spectra in January",
+  "subject": "EELSdb summary: 24 new spectra in January",
   "preheader": "24 new spectra from Wilfried Sigle, Ferdinand Hofer and 4 others, including the first Co L1 spectrum on EELSdb."
  }
 };
 
-describe("renderDigest", () => {
+describe("renderEmailSummary", () => {
   it.each(Object.keys(MONTHS))("%s: subject and preview text", (key) => {
-    const r = renderDigest(MONTHS[key], me);
+    const r = renderEmailSummary(MONTHS[key], me);
     expect(r.subject).toBe(EXPECTED[key].subject);
     expect(r.preheader).toBe(EXPECTED[key].preheader);
   });
 
   it("stays under Gmail's clipping limit for 666 spectra", () => {
-    const { html } = renderDigest(MONTHS.burst, me);
+    const { html } = renderEmailSummary(MONTHS.burst, me);
     expect(new TextEncoder().encode(html).length).toBeLessThan(102 * 1024);
     expect(html).toContain("Browse all 666 new spectra");
     expect(html).toContain("https://eelsdb.eu/spectra/?sort=published_at&amp;order=desc");
-    expect(html).toContain("https://eelsdb.eu/og/digest/tile/");
+    expect(html).toContain("https://eelsdb.eu/og/email-summaries/tile/");
   });
 
   it("escapes content", () => {
-    const d: DigestData = structuredClone(MONTHS.single);
+    const d: EmailSummaryData = structuredClone(MONTHS.single);
     d.groups[0].spectra[0].title = `<script>alert("x")</script> & Co`;
     d.groups[0].spectra[0].reference = { text: "A <b>bold</b> & claim", doi: null };
     d.news = [{ slug: "x", title: "<i>Hi</i> & bye", summary: "Say <b>this</b>", published_at: "2022-05-24T10:00:00Z" }];
-    const r = renderDigest(d, { email: `a"<b>@example.org`, unsubscribeUrl: "https://eelsdb.eu/u?a=1&b=2" });
+    const r = renderEmailSummary(d, { email: `a"<b>@example.org`, unsubscribeUrl: "https://eelsdb.eu/u?a=1&b=2" });
     expect(r.html).not.toContain("<script>");
     expect(r.html).not.toContain("<b>bold");
     expect(r.html).not.toContain("<i>Hi");
@@ -1079,20 +1079,20 @@ describe("renderDigest", () => {
   });
 
   it("web version has no address, unsubscribe or browser link", () => {
-    const r = renderDigest(MONTHS.quiet, null);
+    const r = renderEmailSummary(MONTHS.quiet, null);
     for (const s of [r.html, r.text]) {
       expect(s).not.toMatch(/Sent to|Unsubscribe|sam@example/);
       expect(s).toContain("Email settings");
     }
     expect(r.html).not.toContain("View in a browser");
-    const mine = renderDigest(MONTHS.quiet, me);
+    const mine = renderEmailSummary(MONTHS.quiet, me);
     expect(mine.html).toContain("Sent to sam@example.org.");
-    expect(mine.html).toContain("https://eelsdb.eu/digest/2022-05/");
+    expect(mine.html).toContain("https://eelsdb.eu/email-summaries/2022-05/");
     expect(mine.text).toContain(`Unsubscribe: ${me.unsubscribeUrl}`);
   });
 
   it("text part has the news and the spectra", () => {
-    const { text } = renderDigest(MONTHS.quiet, me);
+    const { text } = renderEmailSummary(MONTHS.quiet, me);
     expect(text).toContain("Compare up to six spectra in one plot");
     expect(text).toContain("News, 24 May 2022");
     expect(text).toContain("Read the article: https://eelsdb.eu/news/compare-spectra/");
@@ -1101,7 +1101,7 @@ describe("renderDigest", () => {
   });
 
   it("news-only month has no spectra heading", () => {
-    const { html, text } = renderDigest(MONTHS.newsonly, me);
+    const { html, text } = renderEmailSummary(MONTHS.newsonly, me);
     expect(html).not.toMatch(/new spectr(um|a) in/);
     expect(html).not.toContain("Browse all");
     expect(html).toContain("Read the article");
@@ -1110,11 +1110,11 @@ describe("renderDigest", () => {
   });
 
   it("uses cards up to three spectra, tiles and a periodic table beyond", () => {
-    expect(renderDigest(MONTHS.pair, me).html).toContain("/og/digest/plot/");
-    const big = renderDigest(MONTHS.typical, me).html;
-    expect(big).not.toContain("/og/digest/plot/");
+    expect(renderEmailSummary(MONTHS.pair, me).html).toContain("/og/email-summaries/plot/");
+    const big = renderEmailSummary(MONTHS.typical, me).html;
+    expect(big).not.toContain("/og/email-summaries/plot/");
     expect(big).toContain("Also shared this month:");
     expect(big).toContain('class="pt"');
-    expect(renderDigest(MONTHS.single, me).html).toContain("First Y L<sub");
+    expect(renderEmailSummary(MONTHS.single, me).html).toContain("First Y L<sub");
   });
 });

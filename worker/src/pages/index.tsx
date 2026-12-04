@@ -33,8 +33,8 @@ import { authorMarkdown, authorNews, markdownHeaders, spectrumMarkdown } from ".
 import { GRAVATAR_EMAIL_SQL, avatarUrl } from "../auth";
 import { drafts } from "../submit/drafts";
 import { og } from "../og/index";
-import { unsubscribe } from "../digest/unsubscribe";
-import { digestPages } from "../digest/archive";
+import { unsubscribe } from "../email-summaries/unsubscribe";
+import { emailSummaryPages } from "../email-summaries/archive";
 import { parseAccession } from "../accession";
 
 export const pages = new Hono<AppEnv>();
@@ -45,7 +45,7 @@ pages.use(async (c, next) => {
   recordPage(c);
 });
 pages.route("/og", og);
-pages.route("/digest/unsubscribe", unsubscribe);
+pages.route("/email-summaries/unsubscribe", unsubscribe);
 pages.use(csrf());
 pages.use(loadUser);
 pages.route("/", account);
@@ -57,7 +57,7 @@ pages.route("/", drafts);
 pages.route("/", admin);
 pages.route("/", contact);
 pages.route("/", news);
-pages.route("/", digestPages);
+pages.route("/", emailSummaryPages);
 
 const markdown = (render: (db: D1Database, slug: string) => Promise<string | null>) => async (c: C) => {
   const body = await render(c.env.DB, c.req.param("file")!.slice(0, -3));
@@ -112,7 +112,7 @@ pages.get("/downloads/", (c) =>
   ),
 );
 
-// Old addresses of pages that the docs site (docs-site/) now serves. A fragment such as /about/#cite survives
+// Old addresses of pages that moved, mostly to the docs site (docs-site/). A fragment such as /about/#cite survives
 // the redirect, and the docs About page forwards #cite and #logo to their own pages.
 const MOVED: Record<string, string> = {
   "/about/": "/docs/about/",
@@ -123,6 +123,8 @@ const MOVED: Record<string, string> = {
   "/brand": "/docs/about/logo/",
   "/api/": "/docs/api/v1/",
   "/api/v2/": "/docs/api/v2/",
+  "/links/": "/docs/about/related/",
+  "/mailing-list/": "/email-summaries/",
 };
 for (const [from, to] of Object.entries(MOVED)) pages.get(from, (c) => c.redirect(to, 301));
 

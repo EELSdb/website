@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../auth";
 import { parseSpectrum } from "../preview";
-import { digestPlot, type DigestKind } from "./digest";
+import { emailSummaryPlot, type EmailSummaryKind } from "./email-summary";
 import { authorCard, siteCard, spectrumCard, textCard, type Mini } from "./cards";
 import { svgToPng } from "./render";
 import { SITE_HOST } from "../site";
@@ -98,10 +98,10 @@ og.get("/spectra/:file{.+\\.png}", (c) =>
   }),
 );
 
-// Bump when the digest plots change.
-const DIGEST_VERSION = "1";
+// Bump when the summary-email plots change.
+const EMAIL_SUMMARY_VERSION = "1";
 
-og.get("/digest/:kind{plot|tile}/:file{.+\\.png}", (c) =>
+og.get("/email-summaries/:kind{plot|tile}/:file{.+\\.png}", (c) =>
   cached(
     c,
     async () => {
@@ -111,9 +111,9 @@ og.get("/digest/:kind{plot|tile}/:file{.+\\.png}", (c) =>
          FROM spectra s WHERE s.slug = ? AND s.${PUBLISHED}`,
       ).bind(c.req.param("file").slice(0, -4)).first<any>();
       const data = s && (await readSpectrum(c, s.file));
-      return data ? digestPlot(c.req.param("kind") as DigestKind, s.type, JSON.parse(s.elements ?? "[]"), data) : null;
+      return data ? emailSummaryPlot(c.req.param("kind") as EmailSummaryKind, s.type, JSON.parse(s.elements ?? "[]"), data) : null;
     },
-    DIGEST_VERSION,
+    EMAIL_SUMMARY_VERSION,
   ),
 );
 

@@ -11,7 +11,7 @@ import { AccountLayout, Layout, TypeBadge } from "./pages/layout";
 import { MessagesPage, deleteMessage } from "./contact";
 import { adminUsers } from "./admin-users";
 import { SIGN_IN_METHODS, TWO_STEP_GROUPS, getSettings, logChange, setSetting, type SettingKey, type SwitchableMethod } from "./settings";
-import { digestAdmin } from "./digest/routes";
+import { emailSummaryAdmin } from "./email-summaries/routes";
 import { MAX_FILE_BYTES } from "./submit/form";
 import { newsAdmin } from "./news";
 
@@ -31,7 +31,7 @@ admin.use("/admin/*", requireUser, async (c, next) => {
   await next();
 });
 admin.route("/", newsAdmin);
-admin.route("/", digestAdmin);
+admin.route("/", emailSummaryAdmin);
 
 admin.get("/admin/", async (c) => {
   const db = c.env.DB;
@@ -157,7 +157,7 @@ function describeChange(changes: Record<string, string>, details: any) {
       return `${value === "1" ? "required" : "stopped requiring"} two-step sign-in for ${GROUP_LABELS[group.role]}${value === "1" && n !== undefined ? ` (${accounts(n)} had none)` : ""}`;
     }
     if (key === "require_orcid") return value === "1" ? "required an ORCID iD to submit" : "stopped requiring an ORCID iD to submit";
-    if (key === "digest_enabled") return `switched the monthly digest ${value === "1" ? "on" : "off"}`;
+    if (key === "email_summary_enabled") return `switched summary emails ${value === "1" ? "on" : "off"}`;
     const m = key.replace(/^signin_/, "") as SwitchableMethod;
     const used = details?.using?.[m];
     return `switched ${METHOD_LABELS[m] ?? m} ${value === "1" ? "on" : "off"}${value === "0" && used !== undefined ? ` (${accounts(used)} could sign in with it)` : ""}`;

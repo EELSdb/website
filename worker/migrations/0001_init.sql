@@ -22,13 +22,13 @@ CREATE TABLE users (
   mfa_all_methods INTEGER NOT NULL DEFAULT 0,  -- ask for the second step after OAuth too
   use_gravatar INTEGER NOT NULL DEFAULT 0,
   licence TEXT,                      -- SPDX id agreed with an admin for new spectra; NULL means ODbL-1.0
-  digest INTEGER NOT NULL DEFAULT 0,
-  digest_token TEXT,                 -- in the unsubscribe link, so unsubscribing needs no sign-in
+  email_summary INTEGER NOT NULL DEFAULT 0,
+  email_summary_token TEXT,                 -- in the unsubscribe link, so unsubscribing needs no sign-in
   allow_contact INTEGER NOT NULL DEFAULT 1,
   show_email INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX users_legacy_email ON users(legacy_email COLLATE NOCASE);
-CREATE UNIQUE INDEX users_digest_token ON users(digest_token);
+CREATE UNIQUE INDEX users_email_summary_token ON users(email_summary_token);
 
 CREATE TABLE identities (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -88,7 +88,7 @@ CREATE TABLE login_links (
   next TEXT,
   expires_at TEXT NOT NULL,
   used_at TEXT,
-  digest INTEGER NOT NULL DEFAULT 0  -- a ticked digest box on the welcome page, applied when the link makes the account
+  email_summary INTEGER NOT NULL DEFAULT 0  -- a ticked summary-email box on the welcome page, applied when the link makes the account
 );
 
 CREATE TABLE user_totp (
@@ -398,16 +398,16 @@ CREATE TABLE news_history (
 );
 CREATE INDEX news_history_news ON news_history (news_id, id);
 
--- Monthly digest email (ADR 0039)
+-- Summary emails (ADR 0039)
 
-CREATE TABLE digests (
+CREATE TABLE email_summaries (
   month TEXT PRIMARY KEY,
   data_json TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE digest_sends (
-  month TEXT NOT NULL REFERENCES digests(month) ON DELETE CASCADE,
+CREATE TABLE email_summary_sends (
+  month TEXT NOT NULL REFERENCES email_summaries(month) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   sent_at TEXT,
   PRIMARY KEY (month, user_id)
