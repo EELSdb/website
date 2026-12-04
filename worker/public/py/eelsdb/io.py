@@ -26,7 +26,7 @@ UNIT_SCALE = {"keV": 1000.0, "eV": 1.0, "meV": 0.001}
 
 
 def msa_x_column(path):
-    """X values of an XY MSA file, read directly (RosettaSciIO ignores them)."""
+    """X values of an XY MSA file, read directly so they stay exact."""
     xs, in_data = [], False
     for line in Path(path).read_text(encoding="latin-1").splitlines():
         if line.startswith("#SPECTRUM"):
@@ -45,11 +45,9 @@ def read_msa(path):
         warnings.simplefilter("ignore")
         sig = file_reader(str(path))[0]
     header = dict(sig["original_metadata"])
-    ax = sig["axes"][0]
-    # XY files may leave OFFSET/XPERCHAN blank; RosettaSciIO then gives "" or a default 0, 1, 2… axis.
+    # XY files may leave OFFSET/XPERCHAN blank.
     try:
-        float(header.get("OFFSET")), float(header.get("XPERCHAN"))
-        header_axis = float(ax["offset"]) + float(ax["scale"]) * np.arange(ax["size"])
+        header_axis = float(header.get("OFFSET")) + float(header.get("XPERCHAN")) * np.arange(len(sig["data"]))
     except (TypeError, ValueError):
         header_axis = None
     datatype = str(header.get("DATATYPE", "")).strip()

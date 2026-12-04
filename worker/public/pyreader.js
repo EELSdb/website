@@ -1,7 +1,7 @@
 // Pyodide with RosettaSciIO and the eelsdb modules (served from /py/), shared by the submit form, the spectrum page and review.
 
 export const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
-export const RSCIIO = "rosettasciio==0.15.0";
+export const RSCIIO = "rosettasciio==0.16.0";
 
 let ready;
 export function loadReader() {
