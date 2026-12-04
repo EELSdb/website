@@ -1,6 +1,7 @@
 import gzip
 
 import numpy as np
+import pytest
 
 from eelsdb.io import read_any
 
@@ -26,6 +27,20 @@ def test_xdi_angle_abscissa(tmp_path):
     sp = read_any(path)
     np.testing.assert_allclose(sp.energy[-1], 12398.419843320026 / (2 * 3.13553 * np.sin(np.radians(10.0))))
 
+
+def test_xdi_content_with_another_extension(tmp_path):
+    path = tmp_path / "athena.xmu"
+    path.write_text("# XDI/1.0 Athena/0.9.26\n# Element.edge: K\n# Element.symbol: Co\n# Column.1: energy eV\n# Column.2: xmu\n"
+                    "# ///\n#----\n#   e  xmu\n7509.0 8.18\n7519.0 8.09\n")
+    sp = read_any(path)
+    assert sp.header["xas"]["element"] == "Co"
+    assert sp.header["xas"]["edge"] == "K"
+
+def test_txt_without_number_rows(tmp_path):
+    path = tmp_path / "scan.txt"
+    path.write_text("Cu_foil_1001 Energy: 8.779 Ioni: 6.39e-09\nCu_foil_1002 Energy: 8.789 Ioni: 6.39e-09\n")
+    with pytest.raises(ValueError, match="no rows of numbers"):
+        read_any(path)
 
 def test_spec_first_scan_with_energy(tmp_path):
     path = tmp_path / "run.spec"

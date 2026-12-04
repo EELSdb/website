@@ -69,6 +69,8 @@ def read_txt(path):
     """Two-column text. The layout names the column separator."""
     lines = Path(path).read_text(encoding="latin-1").splitlines()
     data_lines = [line for line in lines if re.match(r"\s*[-+]?\d", line)]
+    if not data_lines:
+        raise ValueError("no rows of numbers in this file")
     sep = re.match(r"\s*\S+?(\s*[,;]\s*|\s+)[-+\d.]", data_lines[0]).group(1)
     layout = TXT_SEPARATORS.get(sep, "tab+spaces" if sep.startswith("\t") else repr(sep))
     rows = np.array([[float(v) for v in re.split(r"[\s,;]+", line.strip())[:2]] for line in data_lines])
@@ -371,10 +373,10 @@ def _read_any(path):
                      "collection_mrad": base.get("COLLANGLE"), "phase": str(base.get("PHASE") or "").strip().lower() or None,
                      "reference": str(base.get("REFERENCE") or "").strip() or None}
         return sp
+    if ext == ".xdi" or (ext in (".txt", ".dat", ".xmu", ".nor") and path.read_bytes()[:6] == b"# XDI/"):
+        return read_xdi(path)
     if ext in (".txt", ".csv"):
         return read_txt(path)
-    if ext == ".xdi":
-        return read_xdi(path)
     if ext in (".spec", ".spc"):
         return read_spec(path)
     if ext == ".prj":

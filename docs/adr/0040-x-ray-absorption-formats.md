@@ -19,7 +19,7 @@ XAS software (Larch, Athena, Demeter) reads XDI. MSA and HSPY are EELS and EDS f
 
 `python/eelsdb/io.py` reads these formats with numpy, h5py and the standard library, so the submit form, the compare tool and review all accept them:
 
-- XDI (`.xdi`). The absorption is the first of `mutrans`, `mufluor`, `mu`, `xmu`, `mutey`, `normtrans`, `normfluor`, `norm` and `flat`, else `ln(i0/itrans)`, else `ifluor/i0`, as Larch derives it. An `angle` abscissa becomes energy through Bragg's law with `Mono.d_spacing`. Header fields after `# ///` are comments and are not read.
+- XDI (`.xdi`, or a `.txt`, `.dat`, `.xmu` or `.nor` file that starts with `# XDI/`, as Athena saves it). The absorption is the first of `mutrans`, `mufluor`, `mu`, `xmu`, `mutey`, `normtrans`, `normfluor`, `norm` and `flat`, else `ln(i0/itrans)`, else `ifluor/i0`, as Larch derives it. An `angle` abscissa becomes energy through Bragg's law with `Mono.d_spacing`. Header fields after `# ///` are comments and are not read.
 - SPEC (`.spec`, `.spc`): the first scan with an energy column. Energies below 100 are taken as keV.
 - Athena project (`.prj`, gzipped or not): the first group of μ(E) data (`datatype` `xmu` or `xanes`). The header lists every group, and notes when there are several. Athena's saved processing is not read. The newer JSON project format is not read, because there is no example file to test against.
 - NeXus or HDF5 (`.nxs`, `.h5`, `.hdf5`): an entry with `definition` NXxas (`data/energy` and `data/absorbed_beam`), else the first NXdata group whose axis name contains "energ".
