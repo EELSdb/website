@@ -1,9 +1,11 @@
 ---
 import Default from '@astrojs/starlight/components/TwoColumnContent.astro';
 import AdrBanner from './AdrBanner.astro';
+import SiteFooter from './SiteFooter.astro';
 import { isAdr } from './paths';
 ---
 
 {/* Here rather than in Starlight's Banner, which sits inside <main> and so stops short of the table of contents. */}
 {isAdr(Astro.locals.starlightRoute.id) && <AdrBanner />}
 <Default><slot name="right-sidebar" slot="right-sidebar" /><slot /></Default>
+<SiteFooter />

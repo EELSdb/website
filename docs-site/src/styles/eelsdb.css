@@ -410,8 +410,8 @@ h1#_top {
       )
       0;
   }
-  /* Starlight fixes the table of contents to the top of the window, where it would cover the banner. */
-  .adr-banner + * .right-sidebar {
+  /* Starlight fixes the table of contents to the window, where it would cover the ADR banner and the site footer. */
+  .right-sidebar {
     position: sticky;
     top: var(--sl-nav-height);
     height: calc(100vh - var(--sl-nav-height));
