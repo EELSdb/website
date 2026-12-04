@@ -1,7 +1,9 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
+import * as pagefind from 'pagefind';
 import codeblocks, { linksValidatorExclude } from 'starlight-codeblocks';
 import { python } from 'starlight-codeblocks/adapters/python';
 import starlightLinksValidator from 'starlight-links-validator';
@@ -57,6 +59,21 @@ const skills = {
   hooks: { 'astro:build:done': ({ dir }) => cpSync('../skills', new URL('skills/', dir), { recursive: true }) },
 };
 
+// ADR pages are left out of Starlight's search index (src/routeData.ts) and get this one, merged with zero weight.
+// They have no data-pagefind-body, hence rootSelector.
+const adrSearch = {
+  name: 'eelsdb-adr-search',
+  hooks: {
+    'astro:build:done': async ({ dir }) => {
+      const { index } = await pagefind.createIndex({ rootSelector: 'main' });
+      const { page_count } = await index.addDirectory({ path: fileURLToPath(dir), glob: 'adr/**/*.html' });
+      if (!page_count) throw new Error('The ADR search index found no pages.');
+      await index.writeFiles({ outputPath: fileURLToPath(new URL('pagefind-adr/', dir)) });
+      await pagefind.close();
+    },
+  },
+};
+
 export default defineConfig({
   site: 'https://eelsdb.eu',
   base: '/docs',
@@ -69,6 +86,7 @@ export default defineConfig({
   },
   integrations: [
     skills,
+    adrSearch,
     starlight({
       title: 'EELSdb docs',
       description: 'How to find, download, load and share spectra in the EELS Data Base.',
@@ -80,6 +98,9 @@ export default defineConfig({
       lastUpdated: true,
       // The Worker serves the site's own 404 page for every missing path, /docs/ included.
       disable404Route: true,
+      // Merged results sort by score times weight, and the sort is stable: every ADR comes after every other page,
+      // still in its own order.
+      pagefind: { mergeIndex: [{ bundlePath: '/docs/pagefind-adr/', indexWeight: 0 }] },
       components: {
         Head: './src/components/Head.astro',
         Header: './src/components/Header.astro',
@@ -90,6 +111,7 @@ export default defineConfig({
         SiteTitle: './src/components/SiteTitle.astro',
         ThemeProvider: './src/components/ThemeProvider.astro',
         ThemeSelect: './src/components/ThemeSelect.astro',
+        TwoColumnContent: './src/components/TwoColumnContent.astro',
       },
       sidebar: [
         { label: 'Overview', link: '/' },

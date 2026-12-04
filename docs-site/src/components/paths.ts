@@ -11,3 +11,6 @@ export const currentSection = (pathname: string) => {
   if (pathname.startsWith(`${base}api/`) || pathname.startsWith(`${base}use/api/`)) return `${base}use/api/`;
   return base;
 };
+
+/** Architecture decision records: docs/adr/ and its overview page. */
+export const isAdr = (id: string) => /^adr(\/|$)/.test(id);

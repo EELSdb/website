@@ -1,0 +1,45 @@
+---
+// The waterfall is the share cards' text-page motif (worker/src/og/cards.ts): the same 14 real core-loss spectra,
+// stored as heights from 0 to 1000 because the docs build has no database to read them from.
+import traces from './adr-traces.json';
+
+const record = Boolean(Astro.locals.starlightRoute.entry.data.adr);
+const W = 640;
+const H = 240;
+const STEP = 9;
+const amp = H - 12 - STEP * (traces.y.length - 1);
+const paths = traces.y.map((ys, i) => {
+  const base = H - (traces.y.length - 1 - i) * STEP;
+  const d = 'M' + ys.map((v, j) => `${((j / (ys.length - 1)) * W).toFixed(1)},${(base - (v / 1000) * amp * 0.82).toFixed(1)}`).join('L');
+  return { d, area: `${d}L${W},${base}L0,${base}Z`, front: i === traces.y.length - 1, alt: i % 4 === 0 };
+});
+---
+
+<section class="adr-banner print:hidden" aria-labelledby="adr-banner-title">
+  <svg class="adr-traces" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+    {
+      paths.map((p) => (
+        <>
+          <path class="paper" d={p.area} />
+          {p.front && <path class="wash" d={p.area} />}
+          <path class:list={[p.front ? 'front' : 'trace', { alt: p.alt }]} d={p.d} />
+        </>
+      ))
+    }
+  </svg>
+  <div class="adr-banner-text">
+    <p class="adr-banner-title" id="adr-banner-title">
+      {record ? 'This is an architecture decision record (ADR)' : 'Architecture decision records (ADRs)'}
+    </p>
+    <p>
+      ADRs are notes for the developers of the EELSdb website. Each one records a decision about how the site is built,
+      and why. You do not need them to find, use or share spectra.
+    </p>
+    <a class="adr-banner-button" href={import.meta.env.BASE_URL}>
+      Go to the user documentation
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 8h10M9 4l4 4-4 4"></path>
+      </svg>
+    </a>
+  </div>
+</section>
