@@ -1,0 +1,43 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+
+<Default />
+{/* Keep in step with the main site's footer in worker/src/pages/layout.tsx. */}
+<div class="site-footer">
+  <a href="/contact/">Contact</a>
+  <a href="https://github.com/EELSdb/website">Website source code on GitHub</a>
+  <a class="downloads" href="/downloads/">Bulk download</a>
+  <span>
+    Data under the <a href="https://opendatacommons.org/licenses/odbl/">Open Database Licence (ODbL)</a> unless{' '}
+    <a href="/docs/use/download/#what-the-licence-lets-you-do">stated otherwise</a>
+  </span>
+</div>
+
+<style>
+  .site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .site-footer a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .site-footer a:hover {
+    color: var(--ink);
+  }
+  .downloads {
+    margin-left: auto;
+  }
+  @media (max-width: 560px) {
+    .downloads {
+      margin-left: 0;
+    }
+  }
+</style>
