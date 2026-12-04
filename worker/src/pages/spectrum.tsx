@@ -210,16 +210,17 @@ export async function spectrumPage(c: Context<AppEnv>) {
   const others = b.files.filter((f) => f.role === "variant" && isOther(f.variant));
   const short = (t: string) => (t.length > 40 ? `${t.slice(0, 39)}…` : t);
   const metadataFile = b.files.find((f) => f.role === "metadata");
+  const osText = "Oscillator strength is derived from the measured spectrum with conversion factors that may not suit every use. Use it with caution.";
   const axisLabel = (units: string) => (units === "counts" ? (s.type === "xrayabs" ? "Intensity" : "Counts") : UNIT_LABELS[units] ?? units);
   const versions = fileUrl
     ? [
-        { label: "Main spectrum", src: fileUrl, axis: axisLabel(s.intensity_units), variant: null },
+        { label: "Main spectrum", src: fileUrl, axis: axisLabel(s.intensity_units), variant: null, os: s.intensity_units === "oscillator_strength" },
         ...variants
           .filter((f) => PLOTTABLE.test(f.filename))
-          .map((f) => ({ label: variantLabel(f.variant), src: href(f.r2_key), axis: axisLabel(variantUnits(f.variant) ?? s.intensity_units), variant: f.variant })),
+          .map((f) => ({ label: variantLabel(f.variant), src: href(f.r2_key), axis: axisLabel(variantUnits(f.variant) ?? s.intensity_units), variant: f.variant, os: variantUnits(f.variant) === "oscillator_strength" })),
         ...others
           .filter((f) => PLOTTABLE.test(f.filename))
-          .map((f) => ({ label: `Other: ${short(f.note ?? f.filename)}`, src: href(f.r2_key), axis: axisLabel(s.intensity_units), variant: f.variant })),
+          .map((f) => ({ label: `Other: ${short(f.note ?? f.filename)}`, src: href(f.r2_key), axis: axisLabel(s.intensity_units), variant: f.variant, os: s.intensity_units === "oscillator_strength" })),
       ]
     : [];
   // Fourier-ratio deconvolution needs a low-loss spectrum of the same area: the uploaded one, else a linked low-loss spectrum.
@@ -410,6 +411,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
           <span class="quant-summary" id="quant-summary" hidden></span>
           <span class="plot-hint">Drag a box to zoom</span>
         </div>
+        {versions.some((v) => v.os) && <p class="notice warning os-note" id="os-note" hidden={!versions[0].os}>{osText}</p>}
       </div>
 
       <div class="spectrum-intro">
@@ -794,6 +796,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
               <p class="hint" id="download-versions-hint" role="status" hidden></p>
             </fieldset>
           )}
+          {versions.some((v) => v.os) && <p class="hint os-hint">{osText}</p>}
           <fieldset class="download-formats">
             <legend>Format</legend>
             {downloads.map((d, i) => (

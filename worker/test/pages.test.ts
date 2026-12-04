@@ -248,6 +248,14 @@ describe("pages", () => {
     expect(html).not.toContain('id="download-versions"');
   });
 
+  it("warns that oscillator strength is derived, only where a spectrum has it", async () => {
+    const note = "Oscillator strength is derived from the measured spectrum";
+    const html = (await page("/spectra/alanine-c-k-gas/")).html;
+    expect(html.split(note)).toHaveLength(3);
+    expect(html).toMatch(/id="os-note" hidden/);
+    expect((await page("/spectra/mlc-nanotube-ylas-tas2/")).html).not.toContain(note);
+  });
+
   it("lists other spectra from the contributor with their comments", async () => {
     const id = await env.DB.prepare("SELECT id FROM spectra WHERE slug = 'graphite'").first<number>("id");
     await env.DB.prepare("INSERT INTO files (spectrum_id, role, r2_key, filename, variant, note) VALUES (?, 'variant', 'test/other-1/damaged.msa', 'damaged.msa', 'other_1', 'Same area after 60 s of beam exposure')").bind(id).run();

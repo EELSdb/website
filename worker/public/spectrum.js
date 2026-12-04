@@ -1374,6 +1374,8 @@ async function main() {
       data = await load(v.src);
       yLabel = v.axis;
       current = v;
+      const osNote = document.getElementById("os-note");
+      if (osNote) osNote.hidden = !v.os;
       rebuild();
     } catch {
       picker.setCustomValidity("This version could not be read for plotting.");

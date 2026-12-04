@@ -869,6 +869,8 @@ dialog h2 { margin-top: 0; }
 .uploader-hint { margin: 0.75rem 0 0; font-size: 0.875rem; color: var(--muted); }
 .notice { border: 1px solid var(--line); background: var(--sunken); border-radius: 8px; padding: 1rem 1.25rem; }
 .notice.warning { border-color: var(--note); background: color-mix(in oklab, var(--note) 13%, var(--bg)); }
+.os-note { margin: 0.75rem 0 0; padding: 0.6rem 1rem; font-size: 0.875rem; }
+.hint.os-hint { margin-top: 0.6rem; color: var(--note); }
 .notice.success { border-color: var(--type-xrayabs); background: color-mix(in oklab, var(--type-xrayabs) 12%, var(--bg)); }
 .notice.info { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, var(--bg)); }
 .contact .notice.info { position: relative; padding-left: 3.1rem; font-size: 1.05rem; line-height: 1.55; }
