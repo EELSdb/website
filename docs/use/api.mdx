@@ -45,7 +45,7 @@ for (const s of page.results) {
 Give filters as query parameters. A spectrum must match all of them.
 
 - `element=Fe&element=O`: Spectra that contain every given element.
-- `edge=Fe_L2,3` or `edge=K`: The whole edge name, of one element or of any element. Repeat to require several.
+- `edge=Fe_L2,3` or `edge=K`: The whole edge name, of one element or of any element. A subshell pair and its members find each other: `edge=L3` finds L2,3 and L3, and `edge=L2,3` also finds L2 and L3. Repeat to require several.
 - `type=coreloss`: One of `coreloss`, `lowloss`, `zeroloss` or `xrayabs`. Repeat to include several types.
 - `technique=xas`: `eels` or `xas`.
 - `phase=gas`: `solid`, `liquid` or `gas`.

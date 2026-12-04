@@ -9,7 +9,7 @@ import { EdgeName, Formula, Layout, TYPE_CHIP_NAMES, TYPE_NAMES, TypeBadge, fmt 
 
 const PER_PAGE = 50;
 const ELEMENT_NAMES: Record<string, string> = NAMES;
-const EDGES = ["K", "L1", "L2,3", "M2,3", "M4,5", "N2,3", "N4,5", "O2,3", "O4,5"];
+const EDGES = ["K", "L1", "L2,3", "L3", "L2", "M2,3", "M4,5", "M5", "M4", "N2,3", "N4,5", "O2,3", "O4,5"];
 // Filters that may be given more than once; the others take one value.
 const REPEATED = new Set(["type", "phase", "element", "edge", "author", "keyword"]);
 const PHASES = ["solid", "liquid", "gas"];

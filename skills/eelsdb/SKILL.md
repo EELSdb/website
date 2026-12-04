@@ -28,7 +28,7 @@ Filters combine with AND. Repeat `element` or `edge` to require several.
 | Parameter | Example | Matches |
 | --- | --- | --- |
 | `element` | `element=Fe&element=O` | Contains every given element |
-| `edge` | `edge=Fe_L2,3` or `edge=K` | The whole edge name, of one element or any element |
+| `edge` | `edge=Fe_L2,3` or `edge=K` | The whole edge name, of one element or any element. `L3` also finds `L2,3`, and the reverse |
 | `type` | `coreloss` | `coreloss`, `lowloss`, `zeroloss`, `xrayabs` |
 | `covers_ev` | `708` | Energy range includes this energy |
 | `min_energy_ev`, `max_energy_ev` | `400`, `900` | Starts at or above, ends at or below |

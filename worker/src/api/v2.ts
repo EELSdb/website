@@ -62,9 +62,11 @@ export function spectraFilter(q: z.infer<typeof ListQuery>) {
   for (const el of q.element ?? []) add("EXISTS (SELECT 1 FROM spectrum_elements e WHERE e.spectrum_id = s.id AND e.element = ?)", el);
   for (const edge of q.edge ?? []) {
     const [element, name] = edge.includes("_") ? edge.split("_", 2) : [null, edge];
+    const names = edgeNames(name);
     add(
-      `EXISTS (SELECT 1 FROM spectrum_edges g WHERE g.spectrum_id = s.id AND g.edge = ?${element ? " AND g.element = ?" : ""})`,
-      ...(element ? [name, element] : [name]),
+      `EXISTS (SELECT 1 FROM spectrum_edges g WHERE g.spectrum_id = s.id AND g.edge IN (${names.map(() => "?").join(",")})${element ? " AND g.element = ?" : ""})`,
+      ...names,
+      ...(element ? [element] : []),
     );
   }
   for (const k of q.keyword ?? []) add("EXISTS (SELECT 1 FROM spectrum_keywords k WHERE k.spectrum_id = s.id AND k.keyword = ? COLLATE NOCASE)", k.trim());
@@ -106,6 +108,16 @@ export async function listSpectra(db: D1Database, q: z.infer<typeof ListQuery>) 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 const bool = (v: unknown) => (v === null || v === undefined ? null : Boolean(Number(v)));
 const like = (s: string) => "%" + s.replace(/[\\%_]/g, (ch) => "\\" + ch) + "%";
+
+/** A subshell pair and its members match each other: L3 or L2 finds L2,3 and L2,3 finds both (pairs start on an even number). */
+export function edgeNames(name: string): string[] {
+  const pair = /^([LMNO])([2-9]),([3-9])$/.exec(name);
+  if (pair) return [name, pair[1] + pair[2], pair[1] + pair[3]];
+  const m = /^([LMNO])([2-9])$/.exec(name);
+  if (!m) return [name];
+  const low = Number(m[2]) - (Number(m[2]) % 2);
+  return [name, `${m[1]}${low},${low + 1}`];
+}
 
 // Typed loosely: its keys depend on `unit`. The API v2 tests check the output against the schema.
 function measured(value: unknown, source: unknown, uncertainty: unknown, unit: string): any {

@@ -37,7 +37,7 @@ export const ListQuery = z
       (v) => ELEMENTS.has(v),
       "is not an element symbol",
     ),
-    edge: repeated("Edge, matched whole: `L2,3` (any element) or `Fe_L2,3`. Repeat to require several.", "Fe_L2,3"),
+    edge: repeated("Edge, matched whole: `L2,3` (any element) or `Fe_L2,3`. A subshell pair and its members find each other: `L3` finds `L2,3` and `L2,3` finds `L3`. Repeat to require several.", "Fe_L2,3"),
     formula: z.string().optional().openapi({ param: { description: "Text that the formula contains." }, example: "TiO2" }),
     q: z.string().optional().openapi({ param: { description: "Text in the title or description, or a reference number such as `EELSDB-0042`." }, example: "graphite" }),
     author: repeated("Part of the contributor's name, or their profile name. Repeat to include several contributors.", "Sigle"),

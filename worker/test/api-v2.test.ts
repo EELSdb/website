@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { openapiV2 } from "../src/api/v2";
+import { edgeNames, openapiV2 } from "../src/api/v2";
 import { Spectrum, SpectrumPage } from "../src/api/v2-schema";
 import { accessionId } from "../src/accession";
 
@@ -32,6 +32,16 @@ describe("API v2", () => {
     expect(covers.results.every((s: any) => s.energy.min_ev <= 708 && s.energy.max_ev >= 708)).toBe(true);
     const edge = await json("/spectra?edge=Fe_L2,3&per_page=500");
     expect(edge.results.every((s: any) => s.edges.some((e: any) => e.element === "Fe" && e.edge === "L2,3"))).toBe(true);
+    for (const [single, pair] of [["L3", "L2,3"], ["L2", "L2,3"], ["M5", "M4,5"], ["M4", "M4,5"]]) {
+      const { total } = await json(`/spectra?edge=${single}&per_page=1`);
+      expect(total).toBeGreaterThan(0);
+      expect(total).toBe((await json(`/spectra?edge=${pair}&per_page=1`)).total);
+    }
+    expect((await json("/spectra?edge=Fe_L3&per_page=1")).total).toBe(edge.total);
+    expect(edgeNames("L2,3")).toEqual(["L2,3", "L2", "L3"]);
+    expect(edgeNames("M5")).toEqual(["M5", "M4,5"]);
+    expect(edgeNames("L1")).toEqual(["L1"]);
+    expect(edgeNames("K")).toEqual(["K"]);
     expect((await json("/spectra?complete=true")).total).toBe(245);
     const sorted = await json("/spectra?sort=min_energy_ev&order=desc&per_page=3");
     expect(sorted.results[0].energy.min_ev).toBeGreaterThanOrEqual(sorted.results[1].energy.min_ev);
