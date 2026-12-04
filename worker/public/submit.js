@@ -837,6 +837,7 @@ def run(path, kind, formula, elements, edges, thickness, table_json):
 
 DATA = {}
 TABLE = json.loads(TABLE_JSON)
+XAS_TABLE = json.loads(XAS_TABLE_JSON)
 
 def suggest(path, kind):
     if not hasattr(checks, "detect_edges") or path not in DATA:
@@ -844,18 +845,19 @@ def suggest(path, kind):
     energy, intensity = DATA[path]
     return json.dumps(checks.detect_edges(energy, intensity, TABLE, spectrum_type=kind or None), default=float)
 
-def near(energy):
+def near(energy, xas=False):
     if not hasattr(checks, "edges_near"):
         return "[]"
-    return json.dumps(checks.edges_near(float(energy), TABLE), default=float)
+    return json.dumps(checks.edges_near(float(energy), XAS_TABLE if xas else TABLE), default=float)
 `;
 
 let pyodidePromise;
 function pyodideReady() {
   pyodidePromise ??= (async () => {
     const py = await loadReader();
-    const table = await edgeTableReady;
-    py.globals.set("TABLE_JSON", JSON.stringify(table.elements));
+    await edgeTableReady;
+    py.globals.set("TABLE_JSON", JSON.stringify(tables.eels));
+    py.globals.set("XAS_TABLE_JSON", JSON.stringify(tables.xas));
     await py.runPythonAsync(READ_PY);
     return py;
   })();
@@ -877,7 +879,7 @@ async function runChecks(f, kind) {
   const thickness = parseFloat(field("thickness_t_lambda").value) || null;
   const run = py.globals.get("run");
   try {
-    return JSON.parse(run(path, kind, field("formula").value, elements, edges, thickness, py.globals.get("TABLE_JSON")));
+    return JSON.parse(run(path, kind, field("formula").value, elements, edges, thickness, py.globals.get(kind === "xrayabs" ? "XAS_TABLE_JSON" : "TABLE_JSON")));
   } finally {
     run.destroy();
   }
@@ -1028,16 +1030,19 @@ const eV = (e) => `${Math.round(e)} eV`;
 // auto: edges this page added (detected, or from the elements); dismissed: those the submitter removed.
 const shown = { file: null, plot: null, found: [], auto: new Set(), dismissed: new Set() };
 
-// HyperSpy's table, grouped into the labels EELS uses: L2 and L3 are one edge, "L2,3".
-let edgeTable = {};
-const edgeLabels = {};
+// exSpy's table for EELS and XrayDB's for X-ray absorption, grouped into the stored labels: L2 and L3 are one edge, "L2,3".
+const tables = { eels: {}, xas: {} };
+const labelsBy = { eels: {}, xas: {} };
+const mode = () => (isXas() ? "xas" : "eels");
 // Keep in step with _edge_label in python/eelsdb/checks.py.
 const labelOf = (subshell) => subshell.replace(/^([LMNO])([2-7])$/, (_, shell, n) => `${shell}${n - (n % 2)},${n - (n % 2) + 1}`);
-const edgeTableReady = fetch("/eels_binding_energies.json")
-  .then((res) => res.json())
-  .then((table) => {
-    edgeTable = table.elements;
-    for (const [element, subshells] of Object.entries(edgeTable)) {
+const loadTable = async (url) => (await (await fetch(url)).json()).elements;
+// If the XrayDB table fails to load, X-ray absorption falls back to the EELS onsets rather than breaking the form.
+const edgeTableReady = loadTable("/eels_binding_energies.json").then(async (eels) => {
+  tables.eels = eels;
+  tables.xas = await loadTable("/xray_edges.json").catch(() => eels);
+  for (const m of ["eels", "xas"])
+    for (const [element, subshells] of Object.entries(tables[m])) {
       const labels = {};
       for (const [subshell, info] of Object.entries(subshells)) {
         const energy = info["onset_energy (eV)"];
@@ -1046,10 +1051,9 @@ const edgeTableReady = fetch("/eels_binding_energies.json")
         c.onset = Math.min(c.onset, energy);
         c.major ||= info.relevance === "Major";
       }
-      edgeLabels[element] = Object.values(labels).filter(validEdge);
+      labelsBy[m][element] = Object.values(labels).filter(validEdge);
     }
-    return table;
-  });
+});
 const range = () => [shown.file?.result?.energy_min ?? Infinity, shown.file?.result?.energy_max ?? -Infinity];
 
 /** Lowest table onset of the label's subshells: "L2,3" is drawn at L3. */
@@ -1057,7 +1061,7 @@ function onset({ element, edge }) {
   const [, shell, a, b] = edge.match(/^([KLMNO])(\d)?(?:,(\d))?$/) ?? [];
   if (!shell) return null;
   const subshells = shell === "K" ? ["K"] : a ? Array.from({ length: (b ?? a) - a + 1 }, (_, i) => `${shell}${+a + i}`) : [1, 2, 3, 4, 5, 6, 7].map((i) => `${shell}${i}`);
-  const energies = [...subshells, edge].map((s) => edgeTable[element]?.[s]?.["onset_energy (eV)"]).filter(Number.isFinite);
+  const energies = [...subshells, edge].map((s) => tables[mode()][element]?.[s]?.["onset_energy (eV)"]).filter(Number.isFinite);
   return energies.length ? Math.min(...energies) : null;
 }
 
@@ -1173,7 +1177,7 @@ function syncAutoEdges() {
   const listed = new Set(elementList());
   const [lo, hi] = range();
   const name = (candidates = []) => candidates.find((c) => validEdge(c) && listed.has(c.element)) ?? candidates.find(validEdge);
-  const fromElements = [...listed].flatMap((e) => (edgeLabels[e] ?? []).filter((c) => c.major && c.onset >= lo && c.onset <= hi));
+  const fromElements = [...listed].flatMap((e) => (labelsBy[mode()][e] ?? []).filter((c) => c.major && c.onset >= lo && c.onset <= hi));
   const wanted = new Map();
   for (const c of [...shown.found.map((s) => name(s.candidates)).filter(Boolean), ...fromElements]) {
     if (!shown.dismissed.has(edgeKey(c))) wanted.set(edgeKey(c), c);
@@ -1195,9 +1199,22 @@ const entryValues = () => fieldEntries().map((s) => entryKey(s) ?? s);
 const norm = (s) => s.toLowerCase().replace(/[\s_]+/g, " ").trim();
 let edgesPicker;
 edgeTableReady.then(() => {
-  const items = Object.values(edgeLabels)
-    .flat()
-    .map((c) => ({ value: edgeKey(c), name: edgeName(c), chip: edgeName(c), c, html: `<b>${edgeLabel(c).innerHTML}</b> <span class="n">${eV(c.onset)}</span>` }));
+  // One item per label in either table; its onset follows the spectrum type.
+  const byKey = {};
+  for (const m of ["xas", "eels"]) for (const c of Object.values(labelsBy[m]).flat()) (byKey[edgeKey(c)] ??= {})[m] = c;
+  const items = Object.entries(byKey).map(([value, cs]) => ({
+    value,
+    cs,
+    name: edgeName(cs.eels ?? cs.xas),
+    chip: edgeName(cs.eels ?? cs.xas),
+    get c() {
+      return cs[mode()];
+    },
+    // Only items of the current table are listed (rank), so c is set here.
+    get html() {
+      return `<b>${edgeLabel(this.c).innerHTML}</b> <span class="n">${eV(this.c.onset)}</span>`;
+    },
+  }));
   edgesPicker = chipPicker({
     id: "f-edges",
     after: field("edges"),
@@ -1213,7 +1230,8 @@ edgeTableReady.then(() => {
     rank: (x, q) => {
       const typed = norm(q);
       if (!norm(x.name).startsWith(typed)) return -1;
-      if (!x.c) return 0;
+      if (!x.cs) return 0;
+      if (!x.c) return -1;
       const [lo, hi] = range();
       return (x.c.element.toLowerCase() === typed.split(" ")[0] ? 0 : 4e6) + (elementList().includes(x.c.element) ? 0 : 2e6) + (x.c.onset >= lo && x.c.onset <= hi ? 0 : 1e6) + x.c.onset;
     },
@@ -1313,7 +1331,7 @@ const listedFirst = (candidates) => {
 async function edgeMenu(m, opener) {
   let near = [];
   try {
-    near = listedFirst((await pyCall("near", m.energy)).filter(validEdge).filter((c) => edgeKey(c) !== edgeKey(m.c)));
+    near = listedFirst((await pyCall("near", m.energy, isXas())).filter(validEdge).filter((c) => edgeKey(c) !== edgeKey(m.c)));
   } catch {}
   openMenu(opener, shown.plot.valToPos(m.energy, "x"), `${edgeName(m.c)} at ${eV(m.energy)}`, [
     { label: `Remove ${edgeName(m.c)}`, run: () => setEdge(m.c, null) },
@@ -1329,7 +1347,7 @@ async function plotClick(e) {
   const energy = u.posToVal(x, "x");
   let near = [];
   try {
-    near = await pyCall("near", energy);
+    near = await pyCall("near", energy, isXas());
   } catch {
     return;
   }

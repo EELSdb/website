@@ -199,7 +199,7 @@ function plot(x: number[], y: number[], elements: string[], box: { left: number;
   let out = "";
   const labelY = box.top - 22;
   let lastLabel = -Infinity;
-  for (const edge of majorEdges(elements, e0, e1).sort((a, b) => a.energy - b.energy)) {
+  for (const edge of majorEdges(elements, e0, e1, type).sort((a, b) => a.energy - b.energy)) {
     const ex = X(edge.energy);
     out += `<line x1="${ex.toFixed(1)}" x2="${ex.toFixed(1)}" y1="${box.top - 10}" y2="${box.bottom}" stroke="${C.edge}" stroke-width="2" stroke-dasharray="6 6"/>`;
     const label = edgeRuns(edge.label, 24, C.edge, 600);

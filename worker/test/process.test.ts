@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import preedge from "../../data/fixtures/preedge.json";
 import fixture from "../../data/fixtures/process.json";
 // @ts-expect-error plain browser module, no types
-import { elasticThreshold, fourierRatio, nextFastLen, powerLaw, processSpectrum, resample, savitzkyGolay } from "../public/process.js";
+import { elasticThreshold, findE0, fourierRatio, nextFastLen, powerLaw, preEdge, processSpectrum, resample, savitzkyGolay } from "../public/process.js";
 
 const close = (got: number[], want: number[]) => {
   expect(got).toHaveLength(want.length);
@@ -60,5 +61,29 @@ describe("Fourier-ratio deconvolution matches exSpy", () => {
     const r = resample([0, 1, 2, 3], [0, 2, 4, 6], 0.5);
     expect(r.x).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
     expect(r.y).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe("edge-step normalisation matches Larch's pre_edge", () => {
+  for (const c of preedge) {
+    it(c.name, () => {
+      const r = preEdge(c.x, c.y, c.options);
+      expect(r.e0).toBe(c.e0);
+      expect({ pre1: r.pre1, pre2: r.pre2, norm1: r.norm1, norm2: r.norm2, nnorm: r.nnorm }).toEqual({ pre1: c.pre1, pre2: c.pre2, norm1: c.norm1, norm2: c.norm2, nnorm: c.nnorm });
+      expect(Math.abs(r.step - c.edge_step) / c.edge_step).toBeLessThan(1e-9);
+      close(r.y, c.norm);
+      close(preEdge(c.x, c.y, { ...c.options, flat: true }).y, c.flat);
+    });
+  }
+
+  it("finds E0 as find_e0 does", () => {
+    for (const c of preedge.filter((c) => !("e0" in c.options))) expect(findE0(c.x, c.y)).toBe(c.e0);
+  });
+
+  it("normalises through processSpectrum, after smoothing", () => {
+    const c = preedge[0];
+    const r = processSpectrum(c.x, c.y, { background: "", window: [0, 0], smooth: 0, normalise: "edge", edge: c.options });
+    close(r.y, c.norm);
+    expect(r.edge.e0).toBe(c.e0);
   });
 });

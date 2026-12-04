@@ -42,7 +42,7 @@ type MiniPlot = { d: string; edges: { x: number; label: string }[] };
 // Per-isolate memo of example plots, at most one per published spectrum (a few hundred small paths).
 const plotMemo = new Map<string, MiniPlot | null>();
 
-async function miniPlot(c: Context<AppEnv>, key: string, elements: string[]): Promise<MiniPlot | null> {
+async function miniPlot(c: Context<AppEnv>, key: string, elements: string[], type: string): Promise<MiniPlot | null> {
   if (plotMemo.has(key)) return plotMemo.get(key)!;
   const object = await c.env.FILES.get(key);
   let plot: MiniPlot | null = null;
@@ -58,7 +58,7 @@ async function miniPlot(c: Context<AppEnv>, key: string, elements: string[]): Pr
       const Y = (v: number) => H - PAD - ((v - lo) / (hi - lo || 1)) * (H - 2 * PAD);
       plot = {
         d: "M" + xs.map((e, i) => `${X(e).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join("L"),
-        edges: majorEdges(elements, e0, e1).map((e) => ({ x: X(e.energy), label: e.label })),
+        edges: majorEdges(elements, e0, e1, type).map((e) => ({ x: X(e.energy), label: e.label })),
       };
     }
   }
@@ -142,7 +142,7 @@ export async function homePage(c: Context<AppEnv>) {
       return {
         r,
         label: r.title,
-        plot: r.file ? await miniPlot(c, r.file, JSON.parse(r.elements ?? "[]")) : null,
+        plot: r.file ? await miniPlot(c, r.file, JSON.parse(r.elements ?? "[]"), r.type) : null,
         author: await person({ slug: r.slug_author, name: r.author_display, use_gravatar: r.use_gravatar, avatar_key: r.avatar_key, email: r.email }),
       };
     }),

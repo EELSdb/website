@@ -682,15 +682,20 @@ input[type="password"], input[type="email"] { background: var(--surface); border
 .quant-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .quant-table th, .quant-table td { text-align: left; padding: 0.3rem 0.5rem 0.3rem 0; border-bottom: 1px solid var(--rule); }
 .quant-table td.num, .quant-table th.num { text-align: right; }
+.quant-table tr.minor { color: var(--muted); }
+.minor-tag { font-size: 0.75rem; font-weight: 400; }
 .quant-summary { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--ink); }
 .quant-summary button { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .quant-summary button:hover, .quant-summary button:focus-visible { text-decoration-color: currentColor; }
-.process-controls { display: grid; justify-items: start; gap: 0.6rem; }
+.process-controls { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.6rem; }
 .bg-status { flex-basis: 100%; margin: 0; }
 /* A select is as wide as its longest option ("Subtract, then Fourier-ratio deconvolution"); keep it inside the panel. */
 .bg-row > label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; max-width: 100%; }
 .bg-row select { max-width: 100%; min-width: 0; }
-.bg-row, .peaks-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; width: 100%; }
+.bg-row, .peaks-row, .edge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; width: 100%; }
+.edge-row[hidden] { display: none; }
+.edge-row > span { white-space: nowrap; }
+.edge-row .hint { flex-basis: 100%; margin: 0; }
 .fit-window { display: flex; align-items: center; gap: 0.6rem; flex: 1; min-width: 15rem; }
 .fit-text { white-space: nowrap; }
 /* Number fields drawn as plain text; spectrum.js sizes them to their value. */

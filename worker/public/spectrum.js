@@ -1,4 +1,5 @@
-// Spectrum page: plot the data file with uPlot and mark exSpy edge onsets for the spectrum's elements.
+// Spectrum page: plot the data file with uPlot and mark the edges of the spectrum's elements (exSpy onsets for EELS,
+// XrayDB edge energies for X-ray absorption).
 
 import { processSpectrum } from "/process.js";
 import { toSpectrum, traceStrokes } from "/digitise.js";
@@ -196,6 +197,8 @@ function parseSpectrum(text) {
 }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+/** "Fe L3" as Fe L<sub>3</sub>. */
+const edgeHtml = (label) => esc(label).replace(/ ([A-Z])(\S+)$/, " $1<sub>$2</sub>");
 
 /** The result of a clipboard copy in a dialog: a green box when it worked, a warning when it did not. */
 const showCopyResult = (box, ok, text) => {
@@ -231,12 +234,14 @@ async function main() {
   let paint = css;
   let yLabel = versions[0]?.axis ?? (el.dataset.type === "xrayabs" ? "Intensity" : "Counts");
   const title = document.querySelector("h1")?.textContent ?? "";
-  const unit = () => (normalise?.value ? "Normalised intensity" : yLabel);
+  // Edge-step normalisation can fail (too few points), and then the main spectrum is drawn as it is.
+  const normalised = () => !!normalise?.value && !view?.edge?.error;
+  const unit = () => (normalised() ? "Normalised intensity" : yLabel);
   const withUnit = (name, u) => `${name} (${u[0].toLowerCase()}${u.slice(1)})`;
   const seriesName = () => withUnit(title, unit());
   // Compared spectra are raw files, not the processed versions "Show" can switch to.
   const baseLabel = yLabel;
-  const compareName = (c) => withUnit(c.name, normalise?.value ? "Normalised intensity" : baseLabel);
+  const compareName = (c) => withUnit(c.name, normalised() ? "Normalised intensity" : baseLabel);
   // The y axis names the spectrum unless compared spectra share it.
   const axisName = () => (compares.length && !separate() ? unit() : seriesName());
   let data;
@@ -249,22 +254,30 @@ async function main() {
   }
 
   const elements = JSON.parse(el.dataset.elements || "[]");
+  const xas = el.dataset.type === "xrayabs";
   let table = {};
   try {
-    table = (await (await fetch("/eels_binding_energies.json")).json()).elements;
+    table = (await (await fetch(xas ? "/xray_edges.json" : "/eels_binding_energies.json")).json()).elements;
   } catch {}
   const [xmin, xmax] = [data[0][0], data[0][data[0].length - 1]];
   const edges = [];
   for (const symbol of elements) {
     for (const [shell, info] of Object.entries(table[symbol] || {})) {
       const e = info["onset_energy (eV)"];
-      if (e >= xmin && e <= xmax) edges.push({ label: `${symbol} ${shell}`, energy: e, major: info.relevance === "Major" });
+      if (e >= xmin && e <= xmax)
+        edges.push({ label: `${symbol} ${shell}`, energy: e, major: info.relevance === "Major", width: info["core_hole_width (eV)"], yield: info.fluorescence_yield });
     }
   }
 
   const showEdges = document.getElementById("show-edges");
   const showMinor = document.getElementById("show-minor");
   edges.sort((a, b) => a.energy - b.energy);
+  const edgeRows = document.getElementById("xray-edge-rows");
+  if (edgeRows) {
+    edgeRows.innerHTML = edges.length
+      ? edges.map((e) => `<tr${e.major ? "" : ' class="minor"'}><th scope="row">${edgeHtml(e.label)}${e.major ? "" : ' <span class="minor-tag">minor</span>'}</th><td class="num">${e.energy.toFixed(1)}</td><td class="num">${e.width ? +e.width.toPrecision(3) : "–"}</td><td class="num">${e.yield && e.yield < 0.001 ? e.yield.toExponential(1) : e.yield.toFixed(3)}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="hint">${elements.length ? "No edges of this spectrum's elements in its energy range." : "This spectrum lists no elements."}</td></tr>`;
+  }
 
   const bgMode = document.getElementById("bg-mode");
   const bgFrom = document.getElementById("bg-from");
@@ -272,6 +285,9 @@ async function main() {
   const smooth = document.getElementById("smooth");
   const normalise = document.getElementById("normalise");
   const logY = document.getElementById("log-y");
+  const edgeRow = document.getElementById("edge-row");
+  const edgeFields = ["e0", "pre1", "pre2", "norm1", "norm2"].map((k) => document.getElementById(`edge-${k}`)).filter(Boolean);
+  const edgeFlat = document.getElementById("edge-flat");
   const peaksBox = document.getElementById("find-peaks");
   const peakLevel = document.getElementById("peak-level");
   const peaksStatus = document.getElementById("peaks-status");
@@ -322,7 +338,7 @@ async function main() {
   const fitWidth = (t) => {
     t.after(sizer);
     sizer.textContent = t.value || t.placeholder;
-    t.style.width = `${sizer.offsetWidth + 1}px`;
+    if (sizer.offsetWidth) t.style.width = `${sizer.offsetWidth + 1}px`;
     sizer.remove();
   };
   const showValues = () => {
@@ -339,6 +355,7 @@ async function main() {
       smoothText.value = +smooth.value ? 2 * +smooth.value + 1 : "";
       fitWidth(smoothText);
     }
+    if (edgeRow && !edgeRow.hidden) edgeFields.forEach(fitWidth);
   };
   const log = () => !!logY?.checked;
   const settings = () => ({
@@ -346,7 +363,13 @@ async function main() {
     window: [+bgFrom?.value, +bgTo?.value],
     smooth: +smooth?.value ? 2 * +smooth.value + 1 : 0,
     normalise: normalise?.value ?? "",
+    // An empty field takes Larch's default.
+    edge: {
+      ...Object.fromEntries(edgeFields.map((t) => [t.id.slice(5), t.value === "" ? null : +t.value])),
+      flat: !!edgeFlat?.checked,
+    },
   });
+  const signed = (v) => (v > 0 ? `+${v}` : `${v}`.replace("-", "−"));
   const describe = () => {
     const o = settings();
     const parts = [];
@@ -354,7 +377,11 @@ async function main() {
     if (sub) parts.push(`power-law background subtracted (fit ${o.window[0]}–${o.window[1]} eV)`);
     if (o.background === "frd" && view?.frd?.fwhm) parts.push(`Fourier-ratio deconvolved with the low-loss spectrum ${lowlossInfo.name}`);
     if (o.smooth) parts.push(`Savitzky–Golay smoothed (${o.smooth} points)`);
-    if (o.normalise) parts.push(`normalised to ${o.normalise === "max" ? "maximum" : "area"}`);
+    const e = view?.edge;
+    if (o.normalise === "edge") {
+      if (e?.step)
+        parts.push(`${o.edge.flat ? "flattened and " : ""}normalised to the edge step (as Larch's pre_edge: E0 ${e.e0.toFixed(1)} eV, pre-edge ${signed(+e.pre1.toFixed(1))} to ${signed(+e.pre2.toFixed(1))} eV, post-edge ${signed(+e.norm1.toFixed(1))} to ${signed(+e.norm2.toFixed(1))} eV)`);
+    } else if (o.normalise) parts.push(`normalised to ${o.normalise === "max" ? "maximum" : "area"}`);
     return parts.length ? `Processed: ${parts.join(", ")}` : "";
   };
   // "Use in HyperSpy": code that loads every plotted spectrum and gives the same processing as the plot.
@@ -372,6 +399,7 @@ async function main() {
         signalType: d.signalType,
         window: sub && (main.fit || frd) ? o.window : null,
         lowloss: frd ? { url: lowlossInfo.hyperspy, file: lowlossFile, resample: resampled } : null,
+        edge: main.edge?.step ? main.edge : null,
       },
       ...compares.map((c, j) => ({
         name: c.name,
@@ -379,11 +407,12 @@ async function main() {
           ? { url: `${new URL(d.url).origin}/spectra/${c.slug}/download/hspy`, file: `${c.slug}.hspy` }
           : { file: c.name }),
         window: sub && procs[j].fit ? procs[j].window : null,
+        edge: procs[j].edge?.step ? procs[j].edge : null,
         shift: +c.shift || 0,
       })),
     ];
-    const edges = el.dataset.type !== "xrayabs" && showEdges.checked ? { elements, minor: showMinor.checked } : null;
-    snippet.innerHTML = highlightPython(hyperspyCode(spectra, { smooth: o.smooth, normalise: o.normalise, log: log(), edges, peaks: peaksBox?.checked ? peakSlope : null }));
+    const edges = !xas && showEdges.checked ? { elements, minor: showMinor.checked } : null;
+    snippet.innerHTML = highlightPython(hyperspyCode(spectra, { smooth: o.smooth, normalise: o.normalise, flat: o.edge.flat, log: log(), edges, peaks: peaksBox?.checked ? peakSlope : null }));
   };
   let snippetArgs;
   const family = getComputedStyle(document.body).fontFamily;
@@ -575,8 +604,10 @@ async function main() {
       const background = frd ? "subtract" : o.background;
       return (hi - lo) / ((x.at(-1) - x[0]) / (x.length - 1)) >= 10 ? { ...o, background, window: [lo, hi] } : { ...o, background: "" };
     };
+    // Compared spectra take the main spectrum's edge-step ranges, defaults included, each from its own E0.
+    const { pre1, pre2, norm1, norm2 } = main.edge?.step ? main.edge : o.edge;
     const procs = compares.map((c) => {
-      const opts = clipped(c.x);
+      const opts = { ...clipped(c.x), edge: { pre1, pre2, norm1, norm2, flat: o.edge.flat, e0: null } };
       return { ...processSpectrum(c.x, c.y, opts), from: opts.window[0], window: opts.window };
     });
     // The fit is drawn from the window start onwards; before it, it is extrapolation.
@@ -587,7 +618,19 @@ async function main() {
       compares: procs.map((p) => p.y),
       compareFits: procs.map((p, j) => shownFit(compares[j].x, p.fit, p.from)),
       frd: main.frd,
+      edge: main.edge ?? null,
     };
+    if (edgeRow) {
+      edgeRow.hidden = !view.edge;
+      const e = view.edge;
+      // Each empty field shows the value in use, so the viewer sees Larch's defaults and can start from them.
+      edgeFields.forEach((t) => (t.placeholder = e?.step ? +e[t.id.slice(5)].toFixed(t.id === "edge-e0" ? 2 : 1) : ""));
+      const failed = compares.filter((_, j) => procs[j].edge?.error).map((c) => esc(c.name));
+      const status = document.getElementById("edge-step-status");
+      if (e?.error) status.textContent = `Not normalised: ${e.error}`;
+      else if (e)
+        status.innerHTML = `Edge step ${+e.step.toPrecision(3)}, post-edge polynomial of order ${e.nnorm}.${compares.length ? " Compared spectra get the same ranges, each from its own E<sub>0</sub>." : ""}${failed.length ? ` Not normalised, too few points: ${failed.join(", ")}.` : ""}`;
+    }
     // Messages about the background and deconvolution go right under the Background menu, where the choice was made.
     const bgStatus = document.getElementById("bg-status");
     if (bgStatus) {
@@ -692,45 +735,67 @@ async function main() {
     () => tools?.update(),
     () => [data[0][0], data[0].at(-1)],
   );
-  // Mark the background fit window as a capped range along the bottom of the plot; shade it only while its slider is dragged.
+  // Mark the background fit window, or the edge-step fit ranges and E0, as capped ranges along the bottom of the plot;
+  // shade the background window only while its slider is dragged.
   let dragging = false;
+  const drawWindow = (u, lo, hi) => {
+    const [a, b] = [lo, hi].map((v) => u.valToPos(v, "x", true));
+    const left = Math.max(a, u.bbox.left);
+    const right = Math.min(b, u.bbox.left + u.bbox.width);
+    if (right <= left) return;
+    const { top, height } = u.bbox;
+    const px = devicePixelRatio;
+    const y = top + height - 6 * px;
+    const ctx = u.ctx;
+    ctx.save();
+    if (dragging) {
+      ctx.fillStyle = paint("--accent");
+      ctx.globalAlpha = 0.1;
+      ctx.fillRect(left, top, right - left, height);
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = paint("--edge");
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1.5 * px;
+    ctx.setLineDash([6 * px, 4 * px]);
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(right, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    // No cap where the plot edge cuts the window off.
+    for (const [x, end] of [[left, a], [right, b]]) {
+      if (x !== end) continue;
+      ctx.moveTo(x, y - 4 * px);
+      ctx.lineTo(x, y + 4 * px);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
   const windowPlugin = {
     hooks: {
       drawAxes: (u) => {
+        const e = view.edge;
+        if (e?.step) {
+          drawWindow(u, e.e0 + e.pre1, e.e0 + e.pre2);
+          drawWindow(u, e.e0 + e.norm1, e.e0 + e.norm2);
+          const x = Math.round(u.valToPos(e.e0, "x", true)) + 0.5;
+          if (x < u.bbox.left || x > u.bbox.left + u.bbox.width) return;
+          const ctx = u.ctx;
+          ctx.save();
+          ctx.strokeStyle = paint("--edge");
+          ctx.globalAlpha = 0.5;
+          ctx.lineWidth = 1.5 * devicePixelRatio;
+          ctx.beginPath();
+          ctx.moveTo(x, u.bbox.top + u.bbox.height);
+          ctx.lineTo(x, u.bbox.top + u.bbox.height - 14 * devicePixelRatio);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
         if (!bgMode?.value || (bgMode.value === "frd" && bgSubtracted)) return;
-        const [a, b] = settings().window.map((v) => u.valToPos(v, "x", true));
-        const left = Math.max(a, u.bbox.left);
-        const right = Math.min(b, u.bbox.left + u.bbox.width);
-        if (right <= left) return;
-        const { top, height } = u.bbox;
-        const px = devicePixelRatio;
-        const y = top + height - 6 * px;
-        const ctx = u.ctx;
-        ctx.save();
-        if (dragging) {
-          ctx.fillStyle = paint("--accent");
-          ctx.globalAlpha = 0.1;
-          ctx.fillRect(left, top, right - left, height);
-          ctx.globalAlpha = 1;
-        }
-        ctx.strokeStyle = paint("--edge");
-        ctx.globalAlpha = 0.5;
-        ctx.lineWidth = 1.5 * px;
-        ctx.setLineDash([6 * px, 4 * px]);
-        ctx.beginPath();
-        ctx.moveTo(left, y);
-        ctx.lineTo(right, y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        // No cap where the plot edge cuts the window off.
-        for (const [x, end] of [[left, a], [right, b]]) {
-          if (x !== end) continue;
-          ctx.moveTo(x, y - 4 * px);
-          ctx.lineTo(x, y + 4 * px);
-        }
-        ctx.stroke();
-        ctx.restore();
+        drawWindow(u, ...settings().window);
       },
     },
   };
@@ -856,6 +921,8 @@ async function main() {
     });
   }
   showValues();
+  // Fields in a hidden tab cannot be measured, so size them when it opens.
+  for (const r of document.querySelectorAll("[name=tool-tab]")) r.addEventListener("change", showValues);
   // Viewers who have used "Label peaks" get HyperSpy loaded in the background, so the box answers at once.
   try {
     if (peaksBox && localStorage.getItem("peaks-used")) startPeakWorker();
@@ -866,14 +933,14 @@ async function main() {
     if (normalise.value && scaleBox.checked) [scaleBox.checked, unscaled] = [false, true];
     else if (!normalise.value && unscaled) [scaleBox.checked, unscaled] = [true, false];
   });
-  for (const control of [bgMode, bgFrom, bgTo, smooth, normalise, logY]) {
-    control?.addEventListener("input", () => {
-      // The data or the axis type changed, so the compared axes' maps to the main one no longer hold.
-      compares.forEach((c) => (c.map = null));
-      zoom.clearY();
-      rebuild(true);
-    });
-  }
+  const reprocess = () => {
+    // The data or the axis type changed, so the compared axes' maps to the main one no longer hold.
+    compares.forEach((c) => (c.map = null));
+    zoom.clearY();
+    rebuild(true);
+  };
+  for (const control of [bgMode, bgFrom, bgTo, smooth, normalise, logY, edgeFlat]) control?.addEventListener("input", reprocess);
+  for (const t of edgeFields) t.addEventListener("change", reprocess);
   for (const r of [bgFrom, bgTo]) r?.addEventListener("pointerdown", () => (dragging = true));
   for (const type of ["pointerup", "pointercancel"])
     addEventListener(type, () => {
@@ -895,7 +962,11 @@ async function main() {
     smooth.value = Math.round((+smoothText.value - 1) / 2);
     smooth.dispatchEvent(new Event("input"));
   });
-  for (const t of [...bgText, smoothText]) t?.addEventListener("input", () => fitWidth(t));
+  for (const t of [...bgText, smoothText, ...edgeFields]) t?.addEventListener("input", () => fitWidth(t));
+  document.getElementById("edge-reset")?.addEventListener("click", () => {
+    for (const t of edgeFields) t.value = "";
+    reprocess();
+  });
   document.getElementById("bg-reset")?.addEventListener("click", () => {
     bgFrom.value = bgFrom.defaultValue;
     bgTo.value = bgTo.defaultValue;

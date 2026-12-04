@@ -73,7 +73,7 @@ async function run() {
   const [py, file, table] = await Promise.all([
     loadReader(),
     fetch(box.dataset.file).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`download failed (${r.status})`)))),
-    fetch("/eels_binding_energies.json").then((r) => r.json()),
+    fetch((input.proposed?.spectrum ?? input.spectrum).type === "xrayabs" ? "/xray_edges.json" : "/eels_binding_energies.json").then((r) => r.json()),
   ]);
   status.textContent = "Reading the file…";
   const path = `/tmp/${input.file.filename.replace(/[^\w.\-]+/g, "_")}`;

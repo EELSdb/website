@@ -24,7 +24,8 @@ The contributor's comments are in the box below the title.
 
   From the keyboard, press Shift+F10 when the plot has focus.
 - Hold the pointer over the plot to see the energy, and the intensity of each spectrum at that energy.
-- **Edge onsets (exSpy)** marks the onset energy of each listed edge, from the exSpy edge table.
+- **Edge onsets (exSpy)** marks the onset energy of each edge of the listed elements, from the exSpy edge table.
+- On X-ray absorption spectra, this box is **Edge energies (XrayDB)**. It marks the X-ray edge energies from [XrayDB](https://github.com/xraypy/XrayDB) (Elam, Ravel and Sieber, [2002](https://doi.org/10.1016/S0969-806X(01)00227-4)), with L<sub>3</sub> and L<sub>2</sub> (and M<sub>5</sub> and M<sub>4</sub>) as separate markers. The major edges are K, L<sub>2</sub>, L<sub>3</sub>, M<sub>4</sub> and M<sub>5</sub>.
 - **Minor edges** adds the weaker edges of the same elements.
 - **Show** switches between the main spectrum and its processed versions, for example oscillator strength, if the contributor added them. It also lists the other spectra that the contributor added, such as the same area after beam damage.
 - For core-loss spectra, an estimate of the element ratios shows next to these settings when the page can calculate one. See [Quick quantification](/docs/use/quantify/).
@@ -86,7 +87,7 @@ Clear **Independent y axes** to plot them on the same axis as the reference.
 The box below the plot, on the right, has three tabs:
 
 - **Adjust the plot**: settings that change what the plot shows.
-- **Analyse**: quick quantification, for core-loss spectra, and peak labels.
+- **Analyse**: quick quantification for core-loss spectra, the X-ray edge table for X-ray absorption spectra, and peak labels.
 - **Use in HyperSpy**: Python code that does the same in HyperSpy.
 
 ## Adjust the plot
@@ -104,11 +105,37 @@ Compared spectra get the same settings, each on its own data.
   - If no power law fits the window of the main spectrum, a message under the settings tells you. Pick a wider window before the edge.
   - **Subtract, then Fourier-ratio deconvolution** shows only for core-loss spectra that have a low-loss spectrum of the same area: the low-loss file the contributor uploaded, or else an associated low-loss spectrum. It subtracts the background, then removes plural scattering with the low-loss spectrum, as exSpy's `fourier_ratio_deconvolution` does. The message under the settings names the low-loss spectrum and the width of its zero-loss peak. An associated spectrum may not be from the same area of the specimen: check its page. Deconvolution adds noise, mainly at high energies. Compared spectra get only the background subtraction. If the spectrum is already background subtracted, the option is called **Fourier-ratio deconvolution** and does not fit a background.
 - **Smoothing** applies a Savitzky–Golay filter. Drag the slider, or click the value and type the number of points, an odd number from 3 to 51.
-- **Normalise intensity** divides each spectrum by its maximum or by its area. This clears **Independent y axes**, because the spectra then have the same units. If the page cleared it, setting normalisation back to **Off** turns it on again.
+- **Normalise intensity** divides each spectrum by its maximum or by its area. For X-ray absorption spectra, it can also normalise **To edge step**: see [Edge-step normalisation](#edge-step-normalisation). Normalising clears **Independent y axes**, because the spectra then have the same units. If the page cleared it, setting normalisation back to **Off** turns it on again.
 - **Log intensity scale** shows the y axis on a log scale. The plot does not show values at or below zero.
+
+### Edge-step normalisation
+
+**To edge step** is the standard first step of X-ray absorption analysis. It sets the pre-edge to 0 and the edge step to 1. Spectra measured in different detection modes (transmission, fluorescence, electron yield) or at different beamlines then line up. You can also compare an EELS core-loss spectrum (ELNES) with a NEXAFS spectrum in this way.
+
+The page does what Larch's [`pre_edge`](https://xraypy.github.io/xraylarch/xafs_preedge.html) does, with Larch's defaults:
+
+1. E<sub>0</sub> is the energy where μ(E) rises most steeply. The page finds the largest dμ/dE, then looks again near it on a smoothed derivative, as Larch's `find_e0` does.
+2. A straight line is fitted to the pre-edge, from E<sub>0</sub> + pre1 to E<sub>0</sub> + pre2.
+3. A polynomial is fitted to μ(E) minus that line on the post-edge, from E<sub>0</sub> + norm1 to E<sub>0</sub> + norm2. Its order is 2 if the post-edge range is wider than 300 eV, 1 if it is wider than 30 eV, and 0 (a constant) if it is narrower.
+4. The edge step is the post-edge curve minus the pre-edge line, at E<sub>0</sub>. The normalised spectrum is (μ(E) − pre-edge line) / edge step.
+5. **Flatten** also removes the slope and curvature of the post-edge curve above E<sub>0</sub>, so that the spectrum above the edge oscillates around 1. This is Larch's `flat`.
+
+The default ranges, all in eV from E<sub>0</sub>:
+
+- pre1 is the second data point, rounded to 5 eV (to 2 eV when fewer than 21 points are before E<sub>0</sub>). pre2 is half of pre1.
+- norm2 is the end of the data, rounded to 5 eV. norm1 is norm2 / 15, rounded to 5 eV, and at most 25 eV.
+
+Each field shows the value in use. Click a value and type a new one to change it, and clear a field to go back to the default. The reset button clears them all. The plot marks the two fit ranges with dashed lines along the bottom, and E<sub>0</sub> with a short line. The message under the fields gives the edge step and the order of the post-edge polynomial.
+
+If the pre-edge is noisy or has a glitch, E<sub>0</sub> can land in the wrong place, in Larch too. Type the edge energy into E<sub>0</sub>; the **Analyse** tab lists the XrayDB edge energies.
+
+Compared spectra get the pre-edge and post-edge ranges of the main spectrum, the defaults or the values you typed, each from its own E<sub>0</sub>, which the page finds for each spectrum. A value that you type into E<sub>0</sub> applies only to the main spectrum. A compared spectrum with fewer than 20 points is not normalised, and the message under the fields names it.
+
+Smoothing comes before the normalisation. The page's results agree with Larch's to 1 part in 10<sup>9</sup> on test spectra recorded with Larch 2026.3.1.
 ## Analyse
 
 - **Quick quantification**, for core-loss spectra, estimates the ratio of the elements from their K and L2,3 edges. It runs by itself when the page opens. The **?** next to the title links to [how it is calculated, and why to treat it with care](/docs/use/quantify/).
+- **X-ray edges in range**, for X-ray absorption spectra, lists each edge of the listed elements in the energy range of the spectrum, with its energy, its core-hole width (the natural width of the edge) and its fluorescence yield. Minor edges are grey and marked "minor". The values come from [XrayDB](https://github.com/xraypy/XrayDB): edge energies and fluorescence yields of Elam, Ravel and Sieber ([2002](https://doi.org/10.1016/S0969-806X(01)00227-4)), and core-hole widths of Krause and Oliver ([1979](https://doi.org/10.1063/1.555595)) for K and L edges from Na up, and of Keski-Rahkonen and Krause ([1974](https://doi.org/10.1016/S0092-640X(74)80020-3)) for the others.
 - **Label peaks** finds the peaks of the main spectrum with HyperSpy and labels each one with its energy in eV.
   - HyperSpy runs in your browser. The first time you tick the box, it takes a few seconds to load, and the plot is blurred until it is ready. HyperSpy then stays loaded while you move from one spectrum to the next, so the box answers at once. After you have used it once, spectrum pages also load HyperSpy in the background when they open. They do not tick the box for you.
   - **Sensitivity** sets how sharp a peak must be, compared with the sharpest peak in the spectrum. Drag it left for fewer peaks and right for more.
@@ -117,7 +144,7 @@ Compared spectra get the same settings, each on its own data.
   - Compared spectra do not get labels.
   - On low-loss spectra, the zero-loss peak is much sharper than the plasmon peaks, so the plasmons get labels only at a high sensitivity. HyperSpy never finds the zero-loss peak, because it ignores peaks at 0 eV or below.
 
-The steps run in this order: background, Fourier-ratio deconvolution, smoothing, normalisation. Peak labels come last.
+The steps run in this order: background, Fourier-ratio deconvolution, smoothing, normalisation (to the maximum, the area or the edge step). Peak labels come last.
 
 ## Use in HyperSpy
 
@@ -127,7 +154,8 @@ The code also has the HyperSpy lines that give the same result as your **Adjust 
 If you compare spectra, the code loads them too and plots them all on one axis, because HyperSpy has no independent y axes.
 Your own files load by their file name. Change the path if the file is in another folder.
 HyperSpy cannot read CSV, text and XDI files, so the code leaves them out.
-For one spectrum, the plot also marks the same edge onsets as the page, from the exSpy edge table.
+For one EELS spectrum, the plot also marks the same edge onsets as the page, from the exSpy edge table.
+With edge-step normalisation, the code uses Larch's `pre_edge` with the E<sub>0</sub> and ranges that the page used for each spectrum, because HyperSpy has no edge-step normalisation. The header then also lists `xraylarch`.
 If **Label peaks** is on, the code prints the peak energies of the main spectrum.
 With Fourier-ratio deconvolution, the code downloads the low-loss spectrum and calls `fourier_ratio_deconvolution`.
 

@@ -32,6 +32,15 @@ describe("HyperSpy snippet", () => {
     expect(code).toContain('ax = hs.plot.plot_spectra([s, s2, s4], legend=["A", "B", "mine.dm4"])\nax.set_yscale("log")');
   });
 
+  it("normalises to the edge step with Larch's pre_edge and the page's E0 and ranges", () => {
+    const edge = { e0: 707.6, pre1: -17.6, pre2: -8.8, norm1: 15, norm2: 50 };
+    const code = hyperspyCode([{ name: "A", url: "https://eelsdb.eu/a.msa", file: "a.msa", edge }], { normalise: "edge", flat: true });
+    expect(code).toContain('# dependencies = ["hyperspy", "exspy", "xraylarch"]');
+    expect(code).toContain("from larch import Group\nfrom larch.xafs import pre_edge\n");
+    expect(code).toContain("g = Group()\npre_edge(s.axes_manager[-1].axis, s.data, group=g, e0=707.6, pre1=-17.6, pre2=-8.8, norm1=15.0, norm2=50.0)\ns.data = g.flat");
+    expect(hyperspyCode([{ name: "A", url: "https://eelsdb.eu/a.msa", file: "a.msa" }], { normalise: "max" })).not.toContain("larch");
+  });
+
   it("deconvolves with the low-loss spectrum after the background step", () => {
     const code = hyperspyCode([{ name: "A", url: "https://eelsdb.eu/a.hspy", file: "spectrum.hspy", window: [250, 280], lowloss: { url: "https://eelsdb.eu/spectra/b/download/hspy", file: "b.hspy" } }], { smooth: 5 });
     expect(code).toContain(

@@ -36,15 +36,19 @@ const NOT_HYPERSPY = /\.(txt|csv|xdi)$/i;
 /**
  * Python that loads the spectra in HyperSpy, applies the plot's processing to each and plots them. The inline script
  * metadata (PEP 723) lets `uv run` install HyperSpy and exSpy; exSpy makes EELS files load as EELSSpectrum.
- * spectra: [{ name, file, url?, signalType?, window?: [lo, hi], shift?, lowloss?: { url, file } }]; a spectrum without a
- * url is a local file, and one with `lowloss` gets Fourier-ratio deconvolution with that spectrum.
- * o: { smooth, normalise, log, edges?: { elements, minor } } as on the page; a spectrum's `window` means its background
- * is subtracted. Edge markers need an EELSSpectrum, and plot_spectra cannot draw them, so only one spectrum gets them.
+ * spectra: [{ name, file, url?, signalType?, window?: [lo, hi], shift?, lowloss?: { url, file }, edge? }]; a spectrum
+ * without a url is a local file, and one with `lowloss` gets Fourier-ratio deconvolution with that spectrum.
+ * o: { smooth, normalise, flat, log, edges?: { elements, minor } } as on the page; a spectrum's `window` means its
+ * background is subtracted. With normalise "edge", each spectrum's `edge` has the E0 and ranges the page used, for
+ * Larch's pre_edge (HyperSpy has no edge-step normalisation). Edge markers need an EELSSpectrum, and plot_spectra
+ * cannot draw them, so only one spectrum gets them.
  */
 export function hyperspyCode(spectra, o = {}) {
   const q = JSON.stringify;
   const num = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(+v.toFixed(4)));
-  const lines = ["# /// script", '# dependencies = ["hyperspy", "exspy"]', "# ///", "import matplotlib.pyplot as plt", "import hyperspy.api as hs"];
+  const larch = o.normalise === "edge" && spectra.some((sp) => sp.edge);
+  const lines = ["# /// script", `# dependencies = ["hyperspy", "exspy"${larch ? ', "xraylarch"' : ""}]`, "# ///", "import matplotlib.pyplot as plt", "import hyperspy.api as hs"];
+  if (larch) lines.push("from larch import Group", "from larch.xafs import pre_edge");
   if (spectra.some((sp) => sp.url)) lines.push("from urllib.request import urlretrieve");
   const loaded = [];
   spectra.forEach((sp, i) => {
@@ -64,7 +68,11 @@ export function hyperspyCode(spectra, o = {}) {
       lines.push(`${v} = ${v}.fourier_ratio_deconvolution(ll)`);
     }
     if (o.smooth) lines.push(`${v}.smooth_savitzky_golay(window_length=${o.smooth}, polynomial_order=2)`);
-    if (o.normalise) lines.push(`${v} = ${v} / ${v}.data.${o.normalise === "max" ? "max" : "sum"}()`);
+    if (o.normalise === "edge" && sp.edge) {
+      const e = sp.edge;
+      const args = ["e0", "pre1", "pre2", "norm1", "norm2"].map((k) => `${k}=${num(e[k])}`).join(", ");
+      lines.push("g = Group()", `pre_edge(${v}.axes_manager[-1].axis, ${v}.data, group=g, ${args})`, `${v}.data = g.${o.flat ? "flat" : "norm"}`);
+    } else if (o.normalise && o.normalise !== "edge") lines.push(`${v} = ${v} / ${v}.data.${o.normalise === "max" ? "max" : "sum"}()`);
     // The page finds peaks on the main spectrum only. o.peaks is the slope_thresh it used.
     if (o.peaks != null && !i) lines.push(`print("Peaks (eV):", s.find_peaks1D_ohaver(slope_thresh=${+o.peaks.toPrecision(4)})[0]["position"].round(1))`);
     // The page shifts after processing, so the fit window is on the file's own energies.

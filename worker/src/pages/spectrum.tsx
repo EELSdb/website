@@ -405,7 +405,7 @@ export async function spectrumPage(c: Context<AppEnv>) {
               </select>
             </label>
           )}
-          <label><input type="checkbox" id="show-edges" checked /> Edge onsets (exSpy)</label>
+          <label><input type="checkbox" id="show-edges" checked /> {s.type === "xrayabs" ? "Edge energies (XrayDB)" : "Edge onsets (exSpy)"}</label>
           <label><input type="checkbox" id="show-minor" /> Minor edges</label>
           <span class="quant-summary" id="quant-summary" hidden></span>
           <span class="plot-hint">Drag a box to zoom</span>
@@ -501,8 +501,34 @@ export async function spectrumPage(c: Context<AppEnv>) {
                     <option value="">Off</option>
                     <option value="max">To maximum</option>
                     <option value="area">To area</option>
+                    {s.type === "xrayabs" && <option value="edge">To edge step</option>}
                   </select>
                 </label>
+                {s.type === "xrayabs" && (
+                  <div class="edge-row" id="edge-row" hidden>
+                    <span>
+                      E<sub>0</sub> <input type="number" class="inline-num" id="edge-e0" step="any" aria-label="E0 (eV)" /> eV
+                    </span>
+                    <span>
+                      Pre-edge <input type="number" class="inline-num" id="edge-pre1" step="any" aria-label="Pre-edge fit start, from E0 (eV)" /> to{" "}
+                      <input type="number" class="inline-num" id="edge-pre2" step="any" aria-label="Pre-edge fit end, from E0 (eV)" /> eV
+                    </span>
+                    <span>
+                      Post-edge <input type="number" class="inline-num" id="edge-norm1" step="any" aria-label="Post-edge fit start, from E0 (eV)" /> to{" "}
+                      <input type="number" class="inline-num" id="edge-norm2" step="any" aria-label="Post-edge fit end, from E0 (eV)" /> eV
+                    </span>
+                    <label><input type="checkbox" id="edge-flat" /> Flatten</label>
+                    <button type="button" class="icon-button" id="edge-reset" title="Reset E0 and the fit ranges" aria-label="Reset E0 and the fit ranges">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <path d="M3 3v5h5" />
+                      </svg>
+                    </button>
+                    <p class="hint">
+                      <span id="edge-step-status" aria-live="polite"></span> As Larch's <code>pre_edge</code>. The ranges are from E<sub>0</sub>; click a value to change it. <a href="/docs/use/view/#edge-step-normalisation">How it works</a>
+                    </p>
+                  </div>
+                )}
                 <label><input type="checkbox" id="log-y" /> Log intensity scale</label>
                 <div class="scale-row" hidden>
                   <label><input type="checkbox" id="compare-scale" checked aria-describedby="scale-note" /> Independent y axes</label>
@@ -525,6 +551,22 @@ export async function spectrumPage(c: Context<AppEnv>) {
                       Needs the {s.intensity_units !== "counts" ? "spectrum in counts" : [!a.beam_energy_kv && "beam energy", !a.collection_mrad && "collection angle"].filter(Boolean).join(" and ")}, which this spectrum does not record.
                     </p>
                   )}
+                </section>
+              )}
+              {s.type === "xrayabs" && (
+                <section class="xray-edges" aria-labelledby="xray-edges-title">
+                  <h3 id="xray-edges-title">X-ray edges in range</h3>
+                  <div class="table-scroll">
+                    <table class="quant-table">
+                      <thead>
+                        <tr><th scope="col">Edge</th><th scope="col" class="num">Energy (eV)</th><th scope="col" class="num">Core-hole width (eV)</th><th scope="col" class="num">Fluorescence yield</th></tr>
+                      </thead>
+                      <tbody id="xray-edge-rows"></tbody>
+                    </table>
+                  </div>
+                  <p class="hint">
+                    From <a href="https://github.com/xraypy/XrayDB">XrayDB</a>: edge energies and fluorescence yields of Elam, Ravel and Sieber (<a href="https://doi.org/10.1016/S0969-806X(01)00227-4">2002</a>), core-hole widths of Krause and Oliver (<a href="https://doi.org/10.1063/1.555595">1979</a>) and Keski-Rahkonen and Krause (<a href="https://doi.org/10.1016/S0092-640X(74)80020-3">1974</a>).
+                  </p>
                 </section>
               )}
               <section class="peaks" aria-label="Peaks">

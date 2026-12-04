@@ -1,6 +1,9 @@
 import BINDING from "../public/eels_binding_energies.json";
+import XRAY from "../public/xray_edges.json";
 
-const ONSETS = BINDING.elements as Record<string, Record<string, { "onset_energy (eV)": number; relevance: string }>>;
+type EdgeTable = Record<string, Record<string, { "onset_energy (eV)": number; relevance: string }>>;
+const ONSETS = BINDING.elements as EdgeTable;
+const XRAY_EDGES = XRAY.elements as EdgeTable;
 
 /** Spectrum file text to [energy, counts]. Keep in step with parseSpectrum() in public/spectrum.js. */
 export function parseSpectrum(text: string): [number[], number[]] {
@@ -37,13 +40,15 @@ export function parseSpectrum(text: string): [number[], number[]] {
 
 /**
  * Major edges of the elements inside [e0, e1]. Subshells of one shell within 10 eV share a marker at the lowest onset
- * (Ti L3 and L2 become "Ti L2,3"); further apart they get their own (Ni L3, Ni L2). The spectrum page marks the same exSpy edges.
+ * (Ti L3 and L2 become "Ti L2,3"); further apart they get their own (Ni L3, Ni L2). The spectrum page marks the same
+ * edges: exSpy onsets, or XrayDB edge energies for X-ray absorption.
  */
-export function majorEdges(elements: string[], e0: number, e1: number) {
+export function majorEdges(elements: string[], e0: number, e1: number, type?: string) {
   const out: { energy: number; label: string }[] = [];
+  const table = type === "xrayabs" ? XRAY_EDGES : ONSETS;
   for (const element of elements) {
     const shells = new Map<string, { energy: number; sub: string }[]>();
-    for (const [name, info] of Object.entries(ONSETS[element] ?? {})) {
+    for (const [name, info] of Object.entries(table[element] ?? {})) {
       const energy = info["onset_energy (eV)"];
       if (info.relevance !== "Major" || !(energy > e0 && energy < e1)) continue;
       shells.set(name[0], [...(shells.get(name[0]) ?? []), { energy, sub: name.slice(1) }]);

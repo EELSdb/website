@@ -1,4 +1,5 @@
-// View-only processing for the spectrum page, matching exSpy's results (see data/fixtures/process.json).
+// View-only processing for the spectrum page, matching exSpy's results (data/fixtures/process.json) and Larch's
+// edge-step normalisation (data/fixtures/preedge.json).
 
 const nearest = (x, v) => {
   let best = 0;
@@ -97,10 +98,11 @@ export function savitzkyGolay(y, window, order, deriv = 0, delta = 1) {
 
 /**
  * Background, then Fourier-ratio deconvolution if a low-loss spectrum { x, y } is given, then smoothing, then
- * normalisation. `fit` is the background on the same scale as `y`, for drawing; `frd` is the deconvolution's
- * { fwhm, threshold } or { error }.
+ * normalisation (to the maximum, the area, or the edge step with preEdge's `edge` options). `fit` is the background
+ * on the same scale as `y`, for drawing; `frd` is the deconvolution's { fwhm, threshold } or { error }; `edge` is
+ * preEdge's result.
  */
-export function processSpectrum(x, y, { background, window, smooth, normalise, lowloss = null }) {
+export function processSpectrum(x, y, { background, window, smooth, normalise, edge = {}, lowloss = null }) {
   let fit = background ? powerLaw(x, y, window[0], window[1]) : null;
   let out = background === "subtract" && fit ? y.map((v, i) => v - fit[i]) : y.slice();
   let frd = null;
@@ -117,6 +119,10 @@ export function processSpectrum(x, y, { background, window, smooth, normalise, l
     }
   }
   if (smooth) out = savitzkyGolay(out, smooth, 2);
+  if (normalise === "edge") {
+    const r = preEdge(x, out, edge);
+    return { y: r.y ?? out, fit: null, frd, edge: r };
+  }
   const f = normalise === "max" ? Math.max(...out) : normalise === "area" ? out.reduce((s, v) => s + v, 0) : 1;
   if (f !== 1 && f) {
     out = out.map((v) => v / f);
@@ -318,13 +324,180 @@ export function fourierRatio(cx, cy, lx, ly, { fwhm = null, threshold = null } =
 /** The low-loss spectrum on the core-loss spectrum's channel width, which Fourier-ratio deconvolution needs. */
 export function resample(x, y, step) {
   const n = Math.floor((x.at(-1) - x[0]) / step + 1e-9) + 1;
-  let j = 0;
   const xs = Array.from({ length: n }, (_, k) => x[0] + k * step);
-  return {
-    x: xs,
-    y: xs.map((e) => {
-      while (j < x.length - 2 && x[j + 1] < e) j++;
-      return y[j] + ((y[j + 1] - y[j]) * (e - x[j])) / (x[j + 1] - x[j]);
-    }),
-  };
+  return { x: xs, y: interpAt(x, y, xs) };
+}
+
+// ---- Edge-step normalisation, as Larch's pre_edge (xraylarch 2026.3.1) ----------------------------------------------
+
+/** Python's round(): halves go to the even neighbour. Larch rounds its default ranges with it. */
+const pyRound = (v) => {
+  const r = Math.round(v);
+  return Math.abs(v % 1) === 0.5 && r % 2 ? r - 1 : r;
+};
+/** Larch's index_of: the last index at or below v, or 0. */
+const indexOf = (x, v) => {
+  if (v < x[0]) return 0;
+  let i = x.length - 1;
+  while (x[i] > v) i--;
+  return i;
+};
+const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+const gradient = (f) => f.map((_, i) => (i === 0 ? f[1] - f[0] : i === f.length - 1 ? f[i] - f[i - 1] : (f[i + 1] - f[i - 1]) / 2));
+/** Linear interpolation of (x, y) at each of the sorted `at`, held constant beyond the ends, as np.interp. */
+const interpAt = (x, y, at) => {
+  let j = 0;
+  return at.map((e) => {
+    if (e <= x[0]) return y[0];
+    if (e >= x.at(-1)) return y.at(-1);
+    while (x[j + 1] < e) j++;
+    return ((y[j + 1] - y[j]) / (x[j + 1] - x[j])) * (e - x[j]) + y[j];
+  });
+};
+
+/**
+ * Larch's remove_dups: a repeated energy is nudged up by 0.5 meV. It is not idempotent, and Larch runs it twice before
+ * fitting and a third time inside _finde0, so the page does too.
+ */
+function removeDups(x, tiny = 5e-4) {
+  let step = Infinity;
+  for (let i = 1; i < x.length; i++) step = Math.min(step, x[i] - x[i - 1]);
+  if (step > 10 * tiny) return x;
+  const add = [0];
+  for (let i = 1; i < x.length; i++) add[i] = Math.abs(x[i] - x[i - 1]) < tiny ? add[i - 1] + tiny : 0;
+  return x.map((v, i) => v + add[i]);
+}
+
+/** Larch's smooth(x, y, sigma=step, xstep=step): a Lorentzian convolution on a uniform grid, mirrored at the ends. */
+function lorentzSmooth(x, y, step) {
+  const xmin = step * Math.trunc((x[0] - 5 * step) / step);
+  const xmax = step * Math.trunc((x.at(-1) + 5 * step) / step);
+  const n = Math.min(1 + Math.trunc(Math.abs(xmax - xmin + step * 0.1) / step), 50 * x.length);
+  const grid = Array.from({ length: n }, (_, i) => (i === n - 1 ? xmax : xmin + i * ((xmax - xmin) / (n - 1))));
+  const y0 = interpAt(x, y, grid);
+  // Larch's width in grid steps, step * (1 / step), can be a hair under 1.
+  const sigma = step * (1 / step);
+  const win = Array.from({ length: 2 * n }, (_, i) => 1 / (1 + ((i - n) / sigma) ** 2));
+  const total = win.reduce((s, v) => s + v, 0);
+  const y1 = [...y0.slice(1).reverse(), ...y0, ...y0.toReversed()];
+  const y2 = grid.map((_, k) => {
+    let s = 0;
+    for (let j = 0; j < 2 * n; j++) s += (win[j] / total) * y1[k + 2 * n - 1 - j];
+    return s;
+  });
+  return interpAt(grid, y2, x);
+}
+
+/**
+ * Larch's np.where(np.diff(np.argsort(x)) == 1)[0]: the indices i where the sort order steps by one. On a sorted axis
+ * this drops the last point; on one that remove_dups left unsorted, it drops more.
+ */
+function stepsByOne(x) {
+  const order = x.map((_, i) => i).sort((a, b) => x[a] - x[b] || a - b);
+  return order.slice(0, -1).flatMap((o, i) => (order[i + 1] - o === 1 ? [i] : []));
+}
+
+/** Larch's find_energy_step; NaN for fewer than 100 points, as there. */
+function energyStep(x) {
+  const skip = Math.floor(0.01 * x.length);
+  const kept = stepsByOne(x).map((i) => x[i]).slice(skip, skip ? -skip : 0);
+  const diffs = kept.slice(1).map((v, i) => v - kept[i]).sort((a, b) => a - b).slice(skip, skip + 10);
+  return diffs.length ? mean(diffs) : NaN;
+}
+
+/** Larch's _finde0: the steepest point of mu (optionally smoothed) that has steep neighbours, skipping the ends. */
+function steepest(energy, mu, step, smooth) {
+  const deduped = removeDups(energy);
+  const keep = stepsByOne(deduped);
+  const en = keep.map((i) => deduped[i]);
+  const m = keep.map((i) => mu[i]);
+  step ??= energyStep(en);
+  const nmin = Math.max(3, Math.floor(en.length * 0.02));
+  const ge = gradient(en);
+  let d = gradient(m).map((v, i) => v / ge[i]);
+  if (smooth) d = lorentzSmooth(en, d, step);
+  d = d.map((v) => (Number.isFinite(v) ? v : -1));
+  const mid = d.slice(nmin, -nmin);
+  const lo = Math.min(...mid);
+  const ptp = Math.max(1e-10, Math.max(...mid) - lo);
+  d = d.map((v) => (v - lo) / ptp);
+  let high = en.length > 20 ? 0.6 : 0.3;
+  const above = () => d.flatMap((v, i) => (v > high ? [i] : []));
+  let pts = above();
+  if (pts.length < 3)
+    for (let k = 0; k < 2 && pts.length <= 3; k++) {
+      high *= 0.5;
+      pts = above();
+    }
+  if (pts.length < 3) pts = d.map((_, i) => i);
+  const set = new Set(pts);
+  let [imax, dmax] = [0, 0];
+  for (const i of pts) {
+    if (i < nmin || i > en.length - nmin) continue;
+    if (d[i] > dmax && set.has(i + 1) && set.has(i - 1)) [imax, dmax] = [i, d[i]];
+  }
+  return { e: en[imax], i: imax, step };
+}
+
+/** Larch's find_e0: E0 is the maximum of dmu/dE, found roughly, then refined on a smoothed derivative near it. */
+export function findE0(energy, mu) {
+  const n = energy.length;
+  let { e: e1, i: ie0, step: step1 } = steepest(energy, mu, null, false);
+  let [start, stop] = [Math.max(3, ie0 - 75), Math.min(ie0 + 75, n - 3)];
+  // Larch's guard against glitches near the start.
+  if (ie0 < 0.05 * n) {
+    e1 = mean(energy);
+    [start, stop] = [Math.max(3, ie0 - 20), n - 3];
+  }
+  // Python's min(1.0, nan) is 1.0.
+  const clamp = (v) => (Number.isNaN(v) ? 1 : Math.max(0.01, Math.min(1, v)));
+  const step = 0.5 * (clamp(step1) + clamp(e1 / 25000));
+  const { e, i } = steepest(energy.slice(start, stop), mu.slice(start, stop), step, true);
+  return i < 1 ? energy[start + 2] : e;
+}
+
+/**
+ * Larch's pre_edge with its defaults (npre=1, nvict=0). Null options take Larch's defaults, and the result has the
+ * values used. `flat` gives Larch's flattened curve.
+ */
+export function preEdge(x, mu, { e0 = null, pre1 = null, pre2 = null, norm1 = null, norm2 = null, flat = false } = {}) {
+  const energy = removeDups(removeDups(x));
+  const n = energy.length;
+  if (n < 20) return { error: "too few points." };
+  if (e0 === null || !(e0 >= energy[1] && e0 <= energy[n - 2])) e0 = findE0(energy, mu);
+  const ie0 = nearest(energy, e0);
+  const rel = energy.map((e) => e - e0);
+  pre1 ??= ie0 > 20 ? 5 * pyRound((energy[1] - e0) / 5) : 2 * pyRound((energy[1] - e0) / 2);
+  pre1 = Math.max(pre1, energy[0] - e0);
+  pre2 ??= 0.5 * pre1;
+  if (pre1 > pre2) [pre1, pre2] = [pre2, pre1];
+  const top = energy[n - 1] - e0;
+  norm2 ??= 5 * pyRound(top / 5);
+  if (norm2 < 0) norm2 = top - norm2;
+  norm2 = Math.min(norm2, top);
+  norm1 ??= Math.min(25, 5 * pyRound(norm2 / 15));
+  if (norm1 > norm2) [norm1, norm2] = [norm2, norm1];
+  norm1 = Math.min(norm1, norm2 - 2);
+  let nnorm = norm2 - norm1 < 30 ? 0 : norm2 - norm1 < 300 ? 1 : 2;
+
+  // Fits use energies relative to E0, which gives the same polynomial as Larch's but keeps the sums well conditioned.
+  let [p1, p2] = [indexOf(energy, pre1 + e0), nearest(energy, pre2 + e0)];
+  let pre;
+  if (indexOf(rel, pre2) - indexOf(rel, pre1) < 3) {
+    if (p2 === p1) p2++;
+    pre = energy.map(() => mean(mu.slice(p1, p2)));
+  } else {
+    if (p2 - p1 < 2) p2 = Math.min(n, p1 + 2);
+    pre = polyAt(rel.slice(p1, p2), mu.slice(p1, p2), 1, rel);
+  }
+  [p1, p2] = [Math.min(indexOf(energy, norm1 + e0), n - 3), nearest(energy, norm2 + e0)];
+  if (p2 - p1 < 2) {
+    p1 -= 2;
+    nnorm = 0;
+  } else if (p2 - p1 < 5) nnorm = Math.min(1, nnorm);
+  const above = polyAt(rel.slice(p1, p2), mu.slice(p1, p2).map((v, i) => v - pre[p1 + i]), nnorm, rel);
+  const step = Math.max(1e-12, Math.abs(above[ie0]));
+  const norm = mu.map((v, i) => (v - pre[i]) / step);
+  const y = flat ? norm.map((v, i) => (i < ie0 ? v : v - (above[i] - above[ie0]) / step)) : norm;
+  return { y, e0, step, pre1, pre2, norm1, norm2, nnorm };
 }

@@ -157,7 +157,7 @@ const logPos = (ev: number) => Math.min(100, Math.max(0, (Math.log10(Math.max(ev
 const SPARK_W = 150;
 const SPARK_H = 36;
 
-function Spark({ p, elements }: { p: Preview; elements: string[] }) {
+function Spark({ p, elements, type }: { p: Preview; elements: string[]; type: string }) {
   const n = p.y.length;
   const X = (i: number) => ((i / (n - 1)) * SPARK_W).toFixed(1);
   const Y = (v: number) => (SPARK_H - 2 - (v / 100) * (SPARK_H - 4)).toFixed(1);
@@ -165,7 +165,7 @@ function Spark({ p, elements }: { p: Preview; elements: string[] }) {
   const [e0, e1] = p.e;
   return (
     <svg class="spark" viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" aria-hidden="true">
-      {majorEdges(elements, e0, e1).map((e) => {
+      {majorEdges(elements, e0, e1, type).map((e) => {
         const x = (((e.energy - e0) / (e1 - e0)) * SPARK_W).toFixed(1);
         return <line class="edge" x1={x} x2={x} y1="0" y2={String(SPARK_H)} />;
       })}
@@ -184,7 +184,7 @@ function Row({ s, picked }: { s: Shown; picked: Set<string> }) {
       <td class="thumb">
         {s.preview && (
           <a href={href} tabindex={-1} aria-hidden="true">
-            <Spark p={s.preview} elements={s.elements} />
+            <Spark p={s.preview} elements={s.elements} type={s.type} />
           </a>
         )}
       </td>

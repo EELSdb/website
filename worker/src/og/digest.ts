@@ -72,7 +72,7 @@ export function digestPlot(kind: DigestKind, type: string, elements: string[], d
   };
 
   let last = -Infinity;
-  for (const edge of majorEdges(elements, x0, x1).sort((a, b) => a.energy - b.energy)) {
+  for (const edge of majorEdges(elements, x0, x1, type).sort((a, b) => a.energy - b.energy)) {
     const ex = X(edge.energy);
     out += `<line x1="${ex.toFixed(1)}" x2="${ex.toFixed(1)}" y1="${c.band + 2}" y2="${base}" stroke="${EDGE}" stroke-width="${c.marker}" stroke-dasharray="${c.dash}"/>`;
     const [label, left, w] = text(edge.label, ex, c.band / 2, 600, EDGE);

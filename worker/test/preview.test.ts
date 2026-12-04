@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makePreview } from "../src/preview";
+import { majorEdges, makePreview } from "../src/preview";
 
 describe("makePreview", () => {
   it("averages into buckets and scales to 0–100", () => {
@@ -14,5 +14,18 @@ describe("makePreview", () => {
   it("keeps short spectra whole and rejects empty ones", () => {
     expect(makePreview("1 2\n2 4\n3 3")!.y).toEqual([0, 100, 50]);
     expect(makePreview("#FORMAT : EMSA/MAS Spectral Data File\n")).toBeNull();
+  });
+});
+
+describe("majorEdges", () => {
+  it("marks exSpy onsets for EELS and XrayDB edge energies for X-ray absorption", () => {
+    expect(majorEdges(["Fe"], 690, 740)).toEqual([
+      { energy: 708, label: "Fe L3" },
+      { energy: 721, label: "Fe L2" },
+    ]);
+    expect(majorEdges(["Fe"], 690, 740, "xrayabs")).toEqual([
+      { energy: 706.8, label: "Fe L3" },
+      { energy: 719.9, label: "Fe L2" },
+    ]);
   });
 });
