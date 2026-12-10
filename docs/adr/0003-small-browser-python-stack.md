@@ -58,6 +58,7 @@ With Pyodide 314.0.7 and micropip 0.11.1, on top of the "Label peaks" stack (num
   - `python/record_process.py` runs exSpy's `remove_background` and `smooth_savitzky_golay`, and writes `data/fixtures/process.json`.
   - `worker/test/process.test.ts` checks that the JS matches to 1e-9.
   - The numpy thickness port matches exSpy within 0.05 t/λ on 71 of 72 files.
+  - `eelsdb.io` applies RosettaSciIO's tag mapping and moves the energy axis last, as HyperSpy does after a read. `python/tests/test_read_against_hyperspy.py` reads RosettaSciIO's sample files (from `download_samples.py`) with both and compares the spectrum and the acquisition values.
 - When you update the pinned edge table, note the exSpy source version next to it.
 
 ## When to revisit

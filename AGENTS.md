@@ -49,6 +49,7 @@ uv run pytest
 uv run pytest tests/test_checks.py -k name
 EELSDB_API=http://api.localhost:8787 uv run pytest tests/test_exspy_against_worker.py   # needs `npm run dev`
 uv run build_seed.py    # rebuild data/seed/ after the fixtures change, then `npm run seed`
+uv run download_samples.py   # RosettaSciIO sample files for test_read_against_hyperspy.py (CI runs it too)
 ```
 
 Docs (from `docs-site/`): `npm run dev` previews on http://localhost:4321/docs/. If `wrangler dev` is running while the docs rebuild, touch another file in `worker/public/` to make it reload.

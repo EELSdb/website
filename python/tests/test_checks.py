@@ -207,3 +207,15 @@ def test_descending_axis_is_reversed_with_its_intensities(tmp_path):
 def test_is_uniform():
     assert checks.is_uniform(E) and checks.is_uniform([1.0])
     assert not checks.is_uniform([0, 1, 2, 4])
+
+
+def test_acquisition_applies_the_rsciio_mapping_like_hyperspy():
+    from eelsdb.io import _acquisition
+
+    tags = {"ImageTags": {"Microscope Info": {"Voltage": 300000.0}, "EELS": {"Acquisition": {"Exposure (s)": 0.5, "Number of frames": 4}}}}
+    sig = {"metadata": {"Acquisition_instrument": {"TEM": {"convergence_angle": 30.0}}}, "original_metadata": tags, "mapping": {
+        "ImageTags.Microscope Info.Voltage": ("Acquisition_instrument.TEM.beam_energy", lambda v: v / 1000),
+        "ImageTags.EELS.Acquisition": ("Acquisition_instrument.TEM.Detector.EELS.exposure", lambda t: t["Exposure_s"] * t["Number_of_frames"]),
+        "ImageTags.Microscope Info.Missing": ("Acquisition_instrument.TEM.convergence_angle", None)}}
+    get = lambda p: _acquisition(sig, f"Acquisition_instrument.TEM.{p}")  # noqa: E731
+    assert (get("beam_energy"), get("Detector.EELS.exposure"), get("convergence_angle")) == (300.0, 2.0, 30.0)

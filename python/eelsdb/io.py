@@ -1,6 +1,7 @@
 """Read a spectrum file into a plain energy axis and intensities (no HyperSpy signal needed)."""
 
 import re
+import unicodedata
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -295,6 +296,34 @@ def _get(md, path):
     return md
 
 
+def _slug(key):
+    """HyperSpy's tag-name slug ("Exposure (s)" -> "Exposure_s"), which RosettaSciIO's mappings and converters expect."""
+    key = unicodedata.normalize("NFKD", str(key)).encode("ascii", "ignore").decode()
+    return re.sub(r"[-\s]+", "_", re.sub(r"[^\w\s-]", "", key).strip())
+
+
+def _slugged(md):
+    return {_slug(k): _slugged(v) for k, v in md.items()} if isinstance(md, dict) else md
+
+
+def _acquisition(sig, path):
+    """A metadata value, from the reader's metadata or else through the tag mapping RosettaSciIO leaves for HyperSpy to apply."""
+    value = _get(sig.get("metadata", {}), path)
+    if value is not None:
+        return value
+    original = None
+    for source, (dest, convert) in (sig.get("mapping") or {}).items():
+        if dest != path:
+            continue
+        original = original or _slugged(sig.get("original_metadata", {}))
+        if (value := _get(original, ".".join(_slug(k) for k in source.split(".")))) is not None:
+            try:
+                return convert(value) if convert else value
+            except Exception:
+                return None
+    return None
+
+
 REF_FIELDS = {"doi": "doi", "title": "title", "authors": "authors", "journal": "journal", "year": "year", "volume": "volume",
               "issue": "issue number", "page": "pages"}
 # aXis2000's "linear absorption (nm-1)" is optical density per nm at standard density ("OD1").
@@ -354,6 +383,11 @@ def read_any(path):
     return tidy_axis(_read_any(path))
 
 
+def _energy_axis(sig):
+    """Index of the energy axis. DM spectrum images can store it first; HyperSpy moves it last with to_signal1D()."""
+    return next((i for i in reversed(range(len(sig["axes"]))) if sig["axes"][i].get("units") in UNIT_SCALE), None)
+
+
 def _read_any(path):
     """Any supported file as a Spectrum; `header` holds acquisition values found in it (kV, mrad, s).
 
@@ -391,25 +425,32 @@ def _read_any(path):
     reader = importlib.import_module(f"rsciio.{READERS[ext]}")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        signals = reader.file_reader(str(path))
-    is_eels = lambda s: s["axes"] and s["axes"][-1].get("units") in UNIT_SCALE  # noqa: E731
-    sig = next((s for s in signals if is_eels(s)), signals[0])
-    tem = _get(sig.get("metadata", {}), "Acquisition_instrument.TEM") or {}
+        try:
+            signals = reader.file_reader(str(path))
+        except ModuleNotFoundError as e:
+            # RosettaSciIO needs `sparse` (and so numba, which Pyodide lacks) for a Velox EDS stream, and reads nothing without it.
+            if "sparse" not in str(e):
+                raise
+            raise ValueError("this Velox file also holds EDS data, which EELSdb cannot read. "
+                             "Export the EELS spectrum from Velox, for example as MSA, and upload that file") from None
+    spectra = [s for s in signals if _energy_axis(s) is not None]
+    sig = next((s for s in spectra if _get(s.get("metadata", {}), "Signal.signal_type") == "EELS"), spectra[0] if spectra else signals[0])
+    tem = lambda p: _acquisition(sig, f"Acquisition_instrument.TEM.{p}")  # noqa: E731
     header = {
-        "beam_energy_kv": tem.get("beam_energy"),
-        "convergence_mrad": tem.get("convergence_angle"),
-        "collection_mrad": _get(tem, "Detector.EELS.collection_angle"),
-        "exposure_s": _get(tem, "Detector.EELS.exposure"),
-        "frames": _get(tem, "Detector.EELS.frame_number"),
+        "beam_energy_kv": tem("beam_energy"),
+        "convergence_mrad": tem("convergence_angle"),
+        "collection_mrad": tem("Detector.EELS.collection_angle"),
+        "exposure_s": tem("Detector.EELS.exposure"),
+        "frames": tem("Detector.EELS.frame_number"),
     }
     original = sig.get("original_metadata") or {}
-    if not is_eels(sig):
+    if (i := _energy_axis(sig)) is None:
         return Spectrum(None, None, ext.lstrip("."), header, original_metadata=original)
-    data = np.asarray(sig["data"], dtype=float)
+    data = np.moveaxis(np.asarray(sig["data"], dtype=float), i, -1)
     navigation_shape = tuple(int(n) for n in data.shape[:-1]) or None
     while data.ndim > 1:
         data = data.sum(axis=0)
-    ax = sig["axes"][-1]
+    ax = sig["axes"][i]
     factor = UNIT_SCALE[ax["units"]]
     energy = np.asarray(ax["axis"], float) if "axis" in ax else ax.get("offset", 0) + ax.get("scale", 1) * np.arange(data.size)
     energy = energy * factor
