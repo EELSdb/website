@@ -2,7 +2,7 @@
 
 This file guides AI coding agents (Claude Code, Codex, Cursor and others) that work in this repository.
 
-The repository is a from-scratch rebuild of [eelsdb.eu](https://eelsdb.eu), a public database of EELS and XAS reference spectra. It runs on Cloudflare Workers with D1 and R2. The old WordPress site is on the `main` branch; read it with `git show main:wp-content/...` when you need to check how something used to work.
+The repository is a from-scratch rebuild of [eelsdb.eu](https://eelsdb.eu), a public database of EELS and XAS reference spectra. It runs on Cloudflare Workers with D1 and R2. The old WordPress site is on the `v2-wordpress` branch; read it with `git show origin/v2-wordpress:wp-content/...` when you need to check how something used to work.
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for set-up and workflow. The architecture decision records in [`docs/adr/`](docs/adr/) (index in `docs/adr/index.md`) are the accepted design and explain why the site works the way it does. Read the relevant ADRs before you change a design.
 

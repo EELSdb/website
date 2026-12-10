@@ -87,6 +87,6 @@ The repository does not contain the spectrum files. They live in `data/cache/` a
    ```
 
    Invite the other kept accounts later, when the site has its newsletter.
-8. Set up the GitHub data mirror, which is also the bulk download ([ADR 0035](/docs/adr/0035-github-data-backup/)). Make `rewrite` the default branch of `EELSdb/website`, because GitHub runs scheduled workflows only from the default branch. The deploy key on `eelsdb-spectra` and the `SPECTRA_DEPLOY_KEY` secret on `website` are in place. Run the **Mirror spectra to GitHub** workflow by hand once, and check that the zip link on `/downloads/` works.
+8. Set up the GitHub data mirror, which is also the bulk download ([ADR 0035](/docs/adr/0035-github-data-backup/)). `main`, which holds this code, must be the default branch of `EELSdb/website`, because GitHub runs scheduled workflows only from the default branch. The deploy key on `eelsdb-spectra` and the `SPECTRA_DEPLOY_KEY` secret on `website` are in place. Run the **Mirror spectra to GitHub** workflow by hand once, and check that the zip link on `/downloads/` works.
 9. Watch 404s and failed sign-ins for a few weeks. Announce the new site on HyperSpy channels. Nothing from `dev.eelsdb.eu` carries over by itself: check it for real spectra that people submitted there and copy them to the live site.
 10. Decommission the old host and rotate its credentials. DNS and `info@eelsdb.eu` mail no longer go through it. The domain stays registered at 123-reg, because Cloudflare Registrar does not offer `.eu`; only its nameservers point at Cloudflare.
