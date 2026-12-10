@@ -207,6 +207,9 @@ def spectrum_rows(s, rank, ids_by_slug, manifest, analysis, accession):
 
 COREX_IMPORTED = "2026-10-23 12:00:00"
 COREX_DESCRIPTION = "From Corex, the gas-phase core excitation database of A.P. Hitchcock and D.C. Mancini, McMaster University."
+# The collection aperture is off-axis, which the convergence and collection fields cannot express, so they stay unknown.
+COREX_GEOMETRY = ("Measured in constant residual energy mode: the scattered electrons have 2.5 keV, so the incident energy is 2.5 keV plus the energy loss. "
+                  "Scattering angle 2 ± 0.5°. Convergence and collection semi-angles about 10 mrad each, centred on the scattering direction.")
 COREX_LINKS = [
     ("https://doi.org/10.5683/SP3/WUMVKY", "Corex on Borealis Dataverse"),
     ("https://doi.org/10.1016/S0368-2048(00)00200-0", "Hitchcock (2000): Inner shell excitation spectroscopy of molecules using inelastic electron scattering"),
@@ -216,7 +219,7 @@ COREX_LINKS = [
 def corex_rows(r, accession):
     """Statements for one Corex record (see corex.py)."""
     sid = r["id"]
-    notes = [COREX_DESCRIPTION,
+    notes = [COREX_DESCRIPTION, COREX_GEOMETRY,
              f"Structural formula: {r['structural_formula']}." if r["structural_formula"] not in (None, r["formula"]) else None,
              f"Corex file {r['source']}" + (f", reference code {r['ref_code']}." if r["ref_code"] else ".")]
     out = [insert("spectra", {
@@ -264,7 +267,8 @@ def corex_rows(r, accession):
         "spectrum_id": sid,
         "microscope": "ISEELS spectrometer, McMaster University",
         "acquisition_mode": r["acquisition_mode"],
-        "beam_energy_source": "unknown",
+        "beam_energy_kv": 2.5,
+        "beam_energy_source": "estimate",
         "convergence_source": "unknown",
         "collection_source": "unknown",
         "resolution_ev": r["resolution_ev"],

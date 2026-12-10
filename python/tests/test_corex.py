@@ -66,3 +66,15 @@ def test_build_keeps_ids_and_skips_calculated_curves(tmp_path):
     ]
     os_msa = files["files/30005/nn-0nnkk-os.msa"].decode()
     assert "#YUNITS      : oscillator strength" in os_msa and "401, 0.2\r\n" in os_msa
+
+
+def test_record_fixes_mode_and_resolution(tmp_path):
+    def build_one(mode):
+        zip_path = tmp_path / "corex.zip"
+        with zipfile.ZipFile(zip_path, "w") as z:
+            z.writestr("nn-0nnkk.os", os_file([[400.0, 10, 0.1], [401.0, 20, 0.2]]).replace("EELS, 2 deg, 2500 eV CRE mode, 0.7 eV fwhm", mode))
+        rec = build(zip_path)[0][0]
+        return rec["acquisition_mode"], rec["resolution_ev"]
+
+    assert build_one("EELS, 2 deg, 2500eV CRE mode, 0,7eV fwhm")[1] == 0.7
+    assert build_one("") == ("EELS, 2 deg, 2500 eV CRE mode", None)

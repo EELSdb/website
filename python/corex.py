@@ -27,21 +27,24 @@ FIXTURE = ROOT / "data" / "fixtures" / "corex.json"
 CACHE = ROOT / "data" / "cache" / "files"
 FIRST_ID = 30001
 UNITS = {"main": "counts", "impurity_removed": "counts", "os": "oscillator strength", "os_smoothed": "oscillator strength"}
-# Headers whose Edge disagrees with the file name and the energy range.
-EDGE_FIXES = {
-    "a1-0sill.os": "Si 2p 2s",
-    "ds-0aakk.os": "S 2p 2s C 1s O 1s",
-    "ds-0ookk.os": "O 1s",
-    "ds-0ssl1.os": "S 2s",
-    "ds-0ssl3.os": "S 2p",
-    "ta-0ssl3.os": "S 2p 2s",
+# Header errors. The Edge values disagree with the file name and the energy range.
+HEADER_FIXES = {
+    "a1-0sill.os": {"edge": "Si 2p 2s"},
+    "ds-0aakk.os": {"edge": "S 2p 2s C 1s O 1s"},
+    "ds-0ookk.os": {"edge": "O 1s"},
+    "ds-0ssl1.os": {"edge": "S 2s"},
+    "ds-0ssl3.os": {"edge": "S 2p"},
+    "ta-0ssl3.os": {"edge": "S 2p 2s"},
+    "nd-0cckk.os": {"name": "Bis(12-dicarbollyl)nickel(IV)"},
+    "vm-0nnkk.os": {"acquisition mode": "EELS, 2 deg, 2500eV CRE mode, 0.7eV fwhm"},
 }
+# The set-up of every file that states one. Files without a mode get it, with no resolution.
+DEFAULT_MODE = "EELS, 2 deg, 2500 eV CRE mode"
 
 
 def parse(text, name=""):
     header, labels, rows = axis2000.parse(text)
-    if name in EDGE_FIXES:
-        header["edge"] = EDGE_FIXES[name]
+    header |= HEADER_FIXES.get(name, {})
     return header, labels, rows
 
 
@@ -98,8 +101,8 @@ def record(name, text, sid, slug):
     elements = list(dict.fromkeys([e for e in re.findall(r"[A-Z][a-z]?", formula or "") if e in SYMBOLS] + [e for e, _ in edge_list]))
     reference = h.get("reference", "").strip()
     purity = h.get("source and purity", "").strip()
-    mode = h.get("acquisition mode", "").strip()
-    resolution = re.search(r"([\d.]+)\s*eV\s*fwhm", mode)
+    mode = h.get("acquisition mode", "").strip() or DEFAULT_MODE
+    resolution = re.search(r"(\d+(?:[.,]\d+)?)\s*eV\s*fwhm", mode)
 
     files = {f"files/{sid}/{name}": text.encode()}
     file_rows = [{"role": "original", "variant": None, "key": f"files/{sid}/{name}"}]
@@ -129,8 +132,8 @@ def record(name, text, sid, slug):
         "ref_code": h.get("ref. code") or None,
         "reference": None if not reference or "unpub" in reference.lower() else reference,
         "source_purity": None if purity.strip("?").upper() in ("", "N/A") else purity,
-        "acquisition_mode": mode or None,
-        "resolution_ev": float(resolution[1]) if resolution else None,
+        "acquisition_mode": mode,
+        "resolution_ev": float(resolution[1].replace(",", ".")) if resolution else None,
         "min_energy_ev": min(main_x),
         "max_energy_ev": max(main_x),
         "files": file_rows,

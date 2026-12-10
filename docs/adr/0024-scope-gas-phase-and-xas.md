@@ -28,7 +28,9 @@ XASLIB, the CLS XASDB, NIMS, SSHADE and Materials Project already cover hard X-r
     - The author is "Adam Hitchcock", as a display name with no account.
     - The licence is CC0-1.0.
     - The keyword is "Corex".
-    - The beam energy and angles are unknown, because the spectra use constant residual energy mode.
+    - The beam energy is 2.5 kV, marked as an estimate. The spectra use constant residual energy mode: the scattered electrons have 2.5 keV, so the incident energy is 2.5 keV plus the energy loss.
+    - The convergence and collection angles are unknown. The ISEELS spectrometer collects at a scattering angle of 2 ± 0.5° (35 ± 9 mrad), through 1 mm apertures 5 cm apart (semi-angles of about 10 mrad). The angle fields assume a collection aperture centred on the direct beam, so a value there would give a wrong result on the quantify page. The description states the geometry instead.
+    - Header errors are fixed in `corex.py`: wrong edges, one title typo and one wrong resolution. A decimal comma in the resolution reads as a point. Files with no acquisition mode get the set-up that all the others state, with no resolution.
     - The resolution comes from the "fwhm" in the acquisition mode.
 - The website and API v2 list gas-phase spectra by default. API v1 shows them only with `phase=gas` ([ADR 0008](/docs/adr/0008-api-v1-frozen-contract/)).
 - EELSdb accepts soft X-ray absorption spectra (NEXAFS/STXM, up to about 3 keV). We start with a small batch that the author has verified. The pace depends on the time he has for checking. `.xas` text files need a second small parser.
@@ -69,3 +71,8 @@ XASLIB, the CLS XASDB, NIMS, SSHADE and Materials Project already cover hard X-r
 - A fresh checkout must run `uv run python/corex.py <zip>` before `npm run seed` to rebuild the Corex files. Git does not contain the zip or the files.
 - If more than 500 X-ray spectra arrive, EELS spectra become a minority of the database. The name "EELS Data Base" then fits less well.
 - We did not check these sources: NIST NEXAFS, the Diamond and ALS libraries, NOMAD, the Ritsumeikan database and X-ray Atlas.
+
+## Alternatives considered
+
+- Recording the ISEELS apertures as 10 mrad convergence and collection semi-angles. We rejected it because the collection is off-axis: the spectrum would count as having known angles, and the quantify page would integrate from 0 to 10 mrad.
+- A scattering-angle field for off-axis spectra. We rejected it for now because only the Corex spectra need it, and the description holds the geometry. Add one if more off-axis spectra arrive.
