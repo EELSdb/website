@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sent } from "../src/email";
-import { renderReminder, runModeratorRota, waitingFor } from "../src/moderator-rota";
+import { renderReminder, runModeratorRota, waitingCount, waitingFor } from "../src/moderator-rota";
 import { sessionFor } from "./helpers/session";
 
 const MOD_A = { id: 9918101, display_name: "Rota Mod A", role: "moderator" };
@@ -92,7 +92,7 @@ describe("moderator rota", () => {
     await db.prepare("UPDATE user_emails SET undeliverable_at = datetime('now') WHERE user_id = ?").bind(MOD_A.id).run();
     expect(await recipients()).toEqual([mail(MOD_B), mail(ADMIN)]);
     expect(sent.at(-1)!.subject).toBe("[EELSdb] Review reminder could not reach a moderator");
-    expect(sent.at(-1)!.text).toContain(`/admin/users/${MOD_A.id}/`);
+    expect(sent.at(-1)!.text).toContain(`Rota Mod A (no working email address): https://eelsdb.eu/admin/users/${MOD_A.id}/`);
   });
 });
 
@@ -101,12 +101,19 @@ describe("review reminder email", () => {
 
   it("escapes names and titles and lists submissions and profiles", () => {
     const r = renderReminder({ subs: [sub(1, "Fe <L>"), { ...sub(2), submitter: "Pic", avatar: "https://eelsdb.eu/avatars/1/a.png" }], profiles: [{ instrument_id: 7, version: 2, name: "Titan", submitter: null, avatar: "https://eelsdb.eu/avatars/1/a.png", since: "2026-12-10 09:00:00" }] }, "mo@example.invalid");
-    expect(r.subject).toBe("[EELSdb] 3 submissions waiting for review");
+    expect(r.subject).toBe("[EELSdb] 3 items waiting for review");
     expect(r.html).toContain("Fe &lt;L&gt;");
     expect(r.html).toMatch(/Core loss &middot; <span class="av\d"[^>]*>S<\/span>Sam &lt;b&gt; &middot; waiting/);
     expect(r.html).toContain("https://eelsdb.eu/instruments/7/?version=2");
     expect(r.html).toMatch(/<img src="https:\/\/eelsdb.eu\/avatars\/1\/a.png"[^>]*>Pic &middot;/);
     expect(r.text).toContain("- Titan\n  https://eelsdb.eu/instruments/7/?version=2");
+  });
+
+  it("names what is waiting", () => {
+    expect(waitingCount(1, 0)).toBe("1 submission");
+    expect(waitingCount(0, 1)).toBe("1 instrument profile");
+    expect(waitingCount(0, 2)).toBe("2 instrument profiles");
+    expect(waitingCount(2, 1)).toBe("3 items");
   });
 
   it("counts whole days waiting", () => {
