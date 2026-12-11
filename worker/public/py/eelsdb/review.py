@@ -142,7 +142,7 @@ def process(detail, original, workdir, edge_table):
         s = {**s, **{k: proposed["spectrum"][k] for k in ("title", "type", "formula")}}
         acq = proposed["acquisition"]
         detail = {**detail, "elements": proposed["elements"], "edges": [f"{e['element']}_{e['edge']}" for e in proposed["edges"]]}
-    sp = read_any(original)
+    sp = read_any(original, xas=s["type"] == "xrayabs")
     elements = detail.get("elements") or checks.formula_elements(s.get("formula"))
     outputs, values, plot = {}, {}, None
     if sp.energy is None:

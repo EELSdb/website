@@ -408,6 +408,8 @@ for (const radio of $$('input[name="technique"]', form)) {
     else if (type.value === "xrayabs") type.value = "";
     type.dispatchEvent(new Event("change"));
     paintNav();
+    // The technique decides how plain text is read.
+    for (const f of files) if (["done", "failed"].includes(f.state) && /\.(txt|csv)$/i.test(f.file.name)) read(f);
   });
 }
 
@@ -809,9 +811,9 @@ def clean(v):
     except (TypeError, ValueError):
         return None
 
-def run(path, kind, formula, elements, edges, thickness, table_json):
+def run(path, kind, formula, elements, edges, thickness, table_json, as_xas):
     elements, edges = list(elements.to_py()), list(edges.to_py())
-    sp = read_any(path)
+    sp = read_any(path, as_xas)
     keys = ("beam_energy_kv", "convergence_mrad", "collection_mrad", "exposure_s", "frames")
     xas = sp.header.get("xas") or {}
     title = str(sp.header.get("TITLE") or xas.get("sample") or "").strip()
@@ -879,7 +881,7 @@ async function runChecks(f, kind) {
   const thickness = parseFloat(field("thickness_t_lambda").value) || null;
   const run = py.globals.get("run");
   try {
-    return JSON.parse(run(path, kind, field("formula").value, elements, edges, thickness, py.globals.get(kind === "xrayabs" ? "XAS_TABLE_JSON" : "TABLE_JSON")));
+    return JSON.parse(run(path, kind, field("formula").value, elements, edges, thickness, py.globals.get(kind === "xrayabs" ? "XAS_TABLE_JSON" : "TABLE_JSON"), technique() === "xas" || kind === "xrayabs"));
   } finally {
     run.destroy();
   }

@@ -98,7 +98,7 @@ HC_EV_ANGSTROM = 12398.419843320026
 def xas_columns(labels, data):
     """Energy and absorption from labelled columns, as Larch does: the column named energy (or e, en…), then a mu
     column, else ln(i0/itrans) or ifluor/i0. Returns (energy, mu, name of the mu column)."""
-    names = [str(n).strip().lower() for n in labels]
+    names = [str(n).strip().rstrip(":").lower() for n in labels]  # BESSY labels: "Energy:  I0:"
     is_energy = lambda n: n in ("energy", "e", "energ") or n.startswith(("energy", "energ", "en ", "e(")) or n == "en"  # noqa: E731
     e_col = next((i for i, n in enumerate(names) if is_energy(n)), 0)
     for want in MU_LABELS:
@@ -270,8 +270,9 @@ def read_columns(path):
         raise ValueError("no rows of numbers in this file")
     width = min(len(r) for r in rows)
     data = np.array([r[:width] for r in rows])
+    kev = data[:, 0].max() < 100
     if width == 2:
-        return Spectrum(data[:, 0], data[:, 1], "txt", layout="columns")
+        return Spectrum(data[:, 0] * (1000 if kev else 1), data[:, 1], "txt", layout="columns")
     for candidate in reversed(header):
         words = re.split(r"\s+|,", candidate)
         if len([w for w in words if w]) >= width:
@@ -379,8 +380,9 @@ def tidy_axis(sp):
     return sp
 
 
-def read_any(path):
-    return tidy_axis(_read_any(path))
+def read_any(path, xas=False):
+    """`xas`: the submitter chose X-ray absorption, so plain text is read as beamline columns, with energies below 100 in keV."""
+    return tidy_axis(_read_any(path, xas))
 
 
 def _energy_axis(sig):
@@ -388,7 +390,7 @@ def _energy_axis(sig):
     return next((i for i in reversed(range(len(sig["axes"]))) if sig["axes"][i].get("units") in UNIT_SCALE), None)
 
 
-def _read_any(path):
+def _read_any(path, xas=False):
     """Any supported file as a Spectrum; `header` holds acquisition values found in it (kV, mrad, s).
 
     Spectrum images are summed to one spectrum, so they can be plotted, and keep their grid in navigation_shape. Files without an energy-loss axis (for example a
@@ -409,7 +411,8 @@ def _read_any(path):
     if ext == ".xdi" or (ext in (".txt", ".dat", ".xmu", ".nor") and path.read_bytes()[:6] == b"# XDI/"):
         return read_xdi(path)
     if ext in (".txt", ".csv"):
-        return read_txt(path)
+        # Low-loss EELS can end below 100 eV, so only the chosen technique can say that small energies are keV.
+        return read_columns(path) if xas else read_txt(path)
     if ext in (".spec", ".spc"):
         return read_spec(path)
     if ext == ".prj":

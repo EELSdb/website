@@ -116,3 +116,21 @@ def test_msa_in_mev(tmp_path):
         "#SPECTRUM    : Spectral Data Starts Here\n10\n1000\n12\n#ENDOFDATA   :\n"
     )
     np.testing.assert_allclose(read_any(path).energy, [-0.001, 0.0, 0.001])
+
+
+def test_txt_is_read_as_beamline_columns_only_for_xas(tmp_path):
+    path = tmp_path / "scan.txt"
+    path.write_text(" Energy:  I0:  It:\n" + "".join(f"{e / 1000} 200 {v}\n" for e, v in zip(E, [100, 80, 40, 50])))
+    xas = read_any(path, xas=True)
+    np.testing.assert_allclose(xas.energy, E)
+    np.testing.assert_allclose(xas.intensity, np.log(200 / np.array([100, 80, 40, 50])))
+    eels = read_any(path)
+    np.testing.assert_allclose(eels.energy, np.array(E) / 1000)
+    assert list(eels.intensity) == [200] * 4
+
+
+def test_two_column_txt_in_kev_for_xas(tmp_path):
+    path = tmp_path / "fluo.txt"
+    path.write_text("".join(f"{e / 1000} {v}\n" for e, v in zip(E, [5, 6, 9, 8])))
+    np.testing.assert_allclose(read_any(path, xas=True).energy, E)
+    np.testing.assert_allclose(read_any(path).energy, np.array(E) / 1000)
