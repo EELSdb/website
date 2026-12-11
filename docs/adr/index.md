@@ -49,6 +49,7 @@ These records explain the main design decisions in EELSdb. Each record gives the
 | [0016. Edge suggestions](/docs/adr/0016-edge-suggestions/) | A numpy detector adds the edges it finds to the submission; the contributor removes any that are wrong. |
 | [0017. No Python package](/docs/adr/0017-no-package-drafts-api/) | EELSdb has no Python package or CLI. Scripts submit in bulk as drafts, which a person confirms. |
 | [0042. Review reminders for moderators](/docs/adr/0042-moderator-review-reminders/) | While anything is waiting for review, one moderator gets one email each weekday, and the moderators take turns. |
+| [0043. Christmas card email](/docs/adr/0043-christmas-card/) | Each year on 10 December, everyone who shared spectra or helps run the site gets a Christmas card email with their year and the site's year in numbers. |
 
 ## Accounts
 

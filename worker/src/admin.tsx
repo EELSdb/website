@@ -12,6 +12,7 @@ import { MessagesPage, deleteMessage } from "./contact";
 import { adminUsers } from "./admin-users";
 import { SIGN_IN_METHODS, TWO_STEP_GROUPS, getSettings, logChange, setSetting, type SettingKey, type SwitchableMethod } from "./settings";
 import { emailSummaryAdmin } from "./email-summaries/routes";
+import { christmasCardAdmin } from "./christmas-card/routes";
 import { MAX_FILE_BYTES } from "./submit/form";
 import { newsAdmin } from "./news";
 
@@ -32,6 +33,7 @@ admin.use("/admin/*", requireUser, async (c, next) => {
 });
 admin.route("/", newsAdmin);
 admin.route("/", emailSummaryAdmin);
+admin.route("/", christmasCardAdmin);
 
 admin.get("/admin/", async (c) => {
   const db = c.env.DB;

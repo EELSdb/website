@@ -14,6 +14,7 @@ const DEFAULTS = {
   require_2fa_moderator: "1",
   require_2fa_user: "0",
   email_summary_enabled: "1",
+  christmas_card_enabled: "1",
 } as const;
 export type SettingKey = keyof typeof DEFAULTS;
 export type Settings = Record<SettingKey, string>;

@@ -616,6 +616,7 @@ td.formula-cell { white-space: nowrap; }
 .last-used { position: absolute; top: -0.6rem; right: 0.6rem; padding: 0 0.45rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.72rem; font-weight: 600; line-height: 1.1rem; }
 summary .last-used { position: static; display: inline-block; margin-left: 0.5rem; vertical-align: 0.1em; }
 .auth .auth-restart { margin: 1.5rem 0 0; }
+.auth .auth-centre { text-align: center; }
 /* An address can be longer than the panel is wide. */
 .auth .long-label { white-space: normal; overflow-wrap: anywhere; text-align: center; }
 @media (max-width: 560px) {
@@ -1584,8 +1585,9 @@ html:not(.js) .picture-file label { display: none; }
 .ne-history li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
 .ne-history li form { margin: 0; }
 .authors .picker-chips .chip { align-items: center; padding: 0.2rem 0.65rem 0.2rem 0.2rem; font-size: 0.85rem; }
-.authors .chip .av, .authors .picker-list .av { width: 1.45rem; height: 1.45rem; font-size: 0.56rem; color: var(--ink); font-weight: 600; }
-.authors .picker-list li { align-items: center; }
+.authors .chip .av, .authors .picker-list .av, .account-picker .picker-list .av { width: 1.45rem; height: 1.45rem; font-size: 0.56rem; color: var(--ink); font-weight: 600; }
+.authors .picker-list li, .account-picker .picker-list li { align-items: center; }
+.account-picker { max-width: 36rem; }
 .av-none { --avb: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); }
 @media (max-width: 960px) {
   .ne-grid { grid-template-columns: minmax(0, 1fr); }

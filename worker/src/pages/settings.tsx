@@ -65,6 +65,7 @@ const NOTICES: Record<string, Notice> = {
   "link-failed": ["error-summary", "The sign-in service did not confirm who you are, so nothing was linked. Please try again."],
   "token-revoked": ["success", "Token revoked."],
   "email-summary": ["success", "Saved."],
+  "christmas-card": ["success", "Saved."],
   "keep-primary": ["warning", "Make another confirmed address primary before removing this one."],
 };
 
@@ -101,6 +102,12 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
     .map(([key, p]) => [key, p.label] as const);
   const origin = new URL(c.req.url).origin;
   const picture = page === "profile" ? await pictureState(db, user.id) : null;
+  const christmas =
+    page === "emails"
+      ? await db.prepare(
+          "SELECT u.christmas_card AS on_, (u.role IN ('moderator', 'admin') OR EXISTS (SELECT 1 FROM spectra s WHERE s.owner_id = u.id AND s.status = 'published')) AS eligible FROM users u WHERE u.id = ?",
+        ).bind(user.id).first<{ on_: number; eligible: number }>()
+      : null;
   const hasPage = page === "profile" && !!(await db.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${HAS_PAGE_SQL}`).bind(user.id).first());
   const notice = form ? null : NOTICES[c.req.query("notice") ?? ""];
   return (
@@ -176,6 +183,18 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
             <p class="hint">Summary emails need a confirmed email address that receives mail. Add or confirm one above to turn them on. <a href="/email-summaries/">See past summary emails</a>.</p>
           )}
         </section>
+        {christmas?.eligible ? (
+          <section class="settings-section" aria-labelledby="h-christmas-card" id="christmas-card">
+            <h2 id="h-christmas-card">Christmas card</h2>
+            <form method="post" action="/account/christmas-card/" class="settings-form">
+              <input type="hidden" name="next" value={`${pageUrl("emails")}?notice=christmas-card#christmas-card`} />
+              <input type="hidden" name="on" value="0" />
+              <label class="check"><input type="checkbox" name="on" value="1" checked={!!christmas.on_} /> Send me the EELSdb Christmas card</label>
+              <p class="hint">Once a year in December, to {emailSummaryAddress ?? "your confirmed address"}: a thank-you with your year and EELSdb's year in numbers. It goes to everyone who has shared spectra or helps run the site.</p>
+              <div><button class="button secondary" type="submit">Save</button></div>
+            </form>
+          </section>
+        ) : null}
 </>
         )}
 

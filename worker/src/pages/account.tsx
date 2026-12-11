@@ -6,6 +6,7 @@ import { CHALLENGE_COOKIE, FRESH_SIGN_IN_HOURS, LAST_METHOD_COOKIE, MAX_PASSWORD
 import { addEmail } from "../account-edit";
 import { sendEmail } from "../email";
 import { setEmailSummary } from "../email-summaries/subscription";
+import { setChristmasCard } from "../christmas-card/routes";
 import { authenticationOptions, hasPasskey, verifyPasskey } from "../passkeys";
 import { verifyPassword } from "../password";
 import { spendCode } from "../totp";
@@ -256,6 +257,12 @@ account.post("/account/email-summary/", requireUser, async (c) => {
   const body = await c.req.parseBody();
   await setEmailSummary(c.env.DB, c.get("user")!.id, body.on === "1");
   if (c.req.header("Accept")?.includes("application/json")) return c.json({ ok: true });
+  return c.redirect(safeNext(typeof body.next === "string" ? body.next : undefined));
+});
+
+account.post("/account/christmas-card/", requireUser, async (c) => {
+  const body = await c.req.parseBody();
+  await setChristmasCard(c.env.DB, c.get("user")!.id, body.on === "1");
   return c.redirect(safeNext(typeof body.next === "string" ? body.next : undefined));
 });
 

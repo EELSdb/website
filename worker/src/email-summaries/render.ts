@@ -23,6 +23,8 @@ export const T = {
   zeroloss: ["#5d5852", "#a9a29a"],
   ptEmpty: ["#f3f1ed", "#1f1d1b"],
   ptEmptyInk: ["#bdb6ac", "#4f4a44"],
+  berry: ["#c23a2c", "#ec7f72"],
+  holly: ["#2e7a50", "#72c596"],
 } satisfies Record<string, Pair>;
 
 export const AVATARS: Pair[] = [
@@ -41,7 +43,7 @@ const PT: Pair[] = [
   ["#345b80", "#98c3ec"],
 ];
 
-const FONT = "'Mona Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+export const FONT = "'Mona Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const TYPE_NAMES: Record<string, string> = { coreloss: "Core loss", lowloss: "Low loss", zeroloss: "Zero loss", xrayabs: "X-ray absorption" };
 const TYPE_ADJ: Record<string, string> = { coreloss: "core-loss", lowloss: "low-loss", zeroloss: "zero-loss", xrayabs: "X-ray absorption" };
 const typeName = (t: string) => TYPE_NAMES[t] ?? t;
@@ -55,6 +57,8 @@ const DARK: Record<string, [string, string][]> = {
   "s-bg": [["background-color", T.surface[1]]],
   "k-bg": [["background-color", T.sunken[1]]],
   ink: [["color", T.ink[1]]],
+  xr: [["color", T.berry[1]]],
+  xg: [["color", T.holly[1]]],
   mut: [["color", T.muted[1]]],
   lnk: [["color", T.link[1]]],
   "b-line": [["border-color", T.line[1]]],
@@ -102,7 +106,7 @@ export const e = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ESCAPES[c]
 const n0 = (n: number) => n.toLocaleString("en-US");
 const SUB = 'style="font-size:72%;line-height:0"';
 
-function formulaHtml(formula: string | null) {
+export function formulaHtml(formula: string | null) {
   if (!formula) return "";
   return formulaTokens(formula)
     .map(([kind, v]) => {
@@ -114,10 +118,10 @@ function formulaHtml(formula: string | null) {
     .join("");
 }
 
-const plainFormula = (formula: string | null) => (formula ? formulaTokens(formula).map(([, v]) => v).join("") : "");
+export const plainFormula = (formula: string | null) => (formula ? formulaTokens(formula).map(([, v]) => v).join("") : "");
 
-const edgeHtml = (x: EmailSummaryEdge) => `${e(x.element)} ${e(x.edge[0] ?? "")}` + (x.edge.length > 1 ? `<sub ${SUB}>${e(x.edge.slice(1))}</sub>` : "");
-const edgeText = (x: EmailSummaryEdge) => `${x.element} ${x.edge}`;
+export const edgeHtml = (x: EmailSummaryEdge) => `${e(x.element)} ${e(x.edge[0] ?? "")}` + (x.edge.length > 1 ? `<sub ${SUB}>${e(x.edge.slice(1))}</sub>` : "");
+export const edgeText = (x: EmailSummaryEdge) => `${x.element} ${x.edge}`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n0(n)} ${n === 1 ? one : many}`;
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
@@ -536,6 +540,7 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
 .ptn{display:none!important}
 .cp{padding-left:14px!important;padding-right:14px!important}
 .dl{width:92px!important}
+.stn{font-size:21px!important;line-height:26px!important}
 }
 @media (prefers-color-scheme:dark){
 ${cssRules()}
@@ -550,11 +555,11 @@ ${ogsc}
 <tr><td align="center" style="padding:24px 10px">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 <table role="presentation" class="p-bg b-line" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:${T.bg[0]};border:1px solid ${T.line[0]};border-radius:8px;border-collapse:separate;font-family:${FONT};color:${T.ink[0]}">
-<tr><td class="px" style="padding:32px 32px 24px">
+<tr><td class="px" style="padding:${o.intro ? "32px 32px 24px" : "28px 32px 0"}">
 <a href="${SITE}/"><img class="logo-l" src="${SITE}/email/logo-light.png" width="208" alt="EELSdb" style="display:block;width:208px;height:auto;border:0;font-size:32px;line-height:40px;font-weight:700;color:${T.ink[0]}"><!--[if !mso]><!--><img class="logo-d" src="${SITE}/email/logo-dark.png" width="208" alt="EELSdb" style="width:208px;height:auto;border:0;mso-hide:all"><!--<![endif]--></a>
 ${o.intro}
 </td></tr>
-<tr><td class="px" style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="b-rule" style="border-top:1px solid ${T.rule[0]};font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>
+${o.intro ? `<tr><td class="px" style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="b-rule" style="border-top:1px solid ${T.rule[0]};font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>` : ""}
 ${o.body}
 <tr><td class="px" style="padding:32px 32px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="b-rule mut" style="border-top:1px solid ${T.rule[0]};padding-top:20px;font-size:13px;line-height:20px;color:${T.muted[0]}">
