@@ -3,14 +3,20 @@ title: Sign in
 description: Sign in to EELSdb with ORCID, Google, GitHub, a passkey, an email link or a password, and take over spectra you submitted before 2026.
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+
 You need an account to submit spectra and to keep favourites.
 You do not need one to browse or download.
 
 ## Sign in
 
+<Steps>
+
 1. Click **Sign in** in the site header.
 2. Click **Continue with ORCID** (the first button), **Continue with Google**, **Continue with GitHub** or **Sign in with a passkey** (see [Passkeys](#passkeys)). Or, under the "or" line, type your email address and click **Email me a sign-in link**, or open **Sign in with a password**.
 3. With a service, accept the request on the service's site. With an email link, EELSdb shows **Check your email**. Open the email, click the link and then click **Sign in** on the page that opens.
+
+</Steps>
 
 EELSdb then returns you to the page you came from.
 
@@ -30,10 +36,14 @@ EELSdb knows your account already when the service gives an email address that y
 
 If the service gives no address, EELSdb asks for one on a page called **Welcome to EELSdb**:
 
+<Steps>
+
 1. Type your email address and click **Email me a link**.
 2. Open the link in the email, in the same browser, and click **Sign in**.
    - If an EELSdb account uses that address, you are signed in to it, and EELSdb links the service you just used to that account. This includes an account from before 2026 that has that address. If the account has [two-step sign-in](#two-step-sign-in), the service is linked only after you pass the second step.
    - If not, EELSdb makes your account, with the name the service gave, and links the service to it.
+
+</Steps>
 
 Some things to know:
 
@@ -82,10 +92,14 @@ The error message does not say whether the account exists.
 
 You can protect your account with a code from an authenticator app (for example an app on your phone, or a password manager that makes one-time codes).
 
+<Steps>
+
 1. Open **Settings**, then **Two-step and passkeys**, and find **Two-step sign-in**. You need to have signed in in the last 2 hours.
 2. Click **Set up two-step sign-in**. Scan the QR code with your authenticator app, or type the secret under it into the app. The secret and a link are there too, if the QR code does not show.
 3. Type the code that the app shows and click **Turn on two-step sign-in**.
 4. EELSdb shows 10 recovery codes once. Save them somewhere safe, such as your password manager. Each one works once, if you lose your phone.
+
+</Steps>
 
 After this, a sign-in with an email link or a password has a second step: EELSdb asks for the code from your app, or for a recovery code.
 You have 5 tries for each sign-in, and EELSdb stops accepting codes for your account for an hour after 10 wrong ones.
@@ -104,9 +118,13 @@ A passkey lets you sign in with your device's fingerprint, face or screen lock, 
 It is more secure than a password, because there is no secret to type or to steal in a fake page.
 A passkey sign-in is complete by itself: EELSdb does not ask for a second step.
 
+<Steps>
+
 1. Open **Settings**, then **Two-step and passkeys**, and find **Passkeys**. You need to have signed in in the last 2 hours.
 2. Type a name that tells you which device it is, such as "Laptop", and click **Add a passkey**.
 3. Follow your browser's prompt. A phone, a password manager or a security key can hold the passkey.
+
+</Steps>
 
 To sign in, click **Sign in with a passkey** on the sign-in page and choose your passkey. Many browsers also offer it in the email address field.
 The list on the **Two-step and passkeys** page shows when each passkey was added and last used. To remove one, you need to have signed in in the last 2 hours.
@@ -123,9 +141,13 @@ With ORCID, Google or GitHub, EELSdb receives your name from the service, and yo
 
 You can link ORCID, Google or GitHub to the account you are signed in with, and then use it to sign in.
 
+<Steps>
+
 1. Open your [sign-in settings](/account/settings/sign-in/).
 2. Click **Link ORCID**, **Link Google** or **Link GitHub**, and approve the request at the service.
 3. You return to your settings. Your account is the same one: linking does not sign you in again or make a new account.
+
+</Steps>
 
 If the service is already linked to a different EELSdb account, nothing changes and the page tells you. If it is your account too, add its email address instead: see [take over spectra you submitted before](#take-over-spectra-you-submitted-before).
 

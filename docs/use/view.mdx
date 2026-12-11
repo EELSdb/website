@@ -3,6 +3,8 @@ title: View a spectrum
 description: Read a spectrum page on EELSdb, use its plot, compare other spectra with it, adjust the view and export an image of the plot.
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+
 Each spectrum has its own page, at an address such as [`/spectra/graphite/`](/spectra/graphite/).
 The page shows the plot of the spectrum, the contributor's comments and all its metadata.
 
@@ -50,12 +52,16 @@ A file that does not overlap the energy range of this spectrum would not show on
 To compare with a spectrum that you only have as a figure, for example in a paper, take a screenshot of the figure.
 Paste it on the spectrum page, drag it onto the plot, or choose it with **Compare with your spectra**.
 
+<Steps>
+
 1. Click a tick on the energy axis that has a number under it, and type that number. A dashed line follows the pointer to show where the tick goes. A blue handle above the figure marks the tick: drag it, or select it and press the arrow keys, to fine-tune it.
 2. Click a second tick, well away from the first, and type its number.
 3. Draw over the curve you want, from one end to the other, with the mouse or a finger. Cover the tops of the peaks too. EELSdb traces the line under your drawing and shows the trace in pink.
 4. If the trace misses part of the curve, draw over that part again. **Clear the drawing** starts the drawing again and keeps the ticks.
 5. Change **Name in the legend** if you like. It starts as the file name.
 6. Click **Add to the plot**.
+
+</Steps>
 
 The steps on the left show what to do next. If the trace falls outside the energy range of this spectrum, usually because of a typing error in a tick's energy, a warning says so and EELSdb does not add it.
 

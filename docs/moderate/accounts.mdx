@@ -3,6 +3,8 @@ title: Manage accounts
 description: How EELSdb administrators find accounts, fix profiles and email addresses, and help people who are locked out.
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+
 Administrators can help people who cannot sign in and can fix accounts, on the website.
 Moderators do not see these pages. They are for administrators only.
 
@@ -44,11 +46,15 @@ Click a name to open the account page.
 
 ## Help someone who is locked out
 
+<Steps>
+
 1. Check that the person can open a confirmed address of the account. If they cannot, ask them to confirm who they are, and add the address they can use. They must open its link before it counts.
 2. If they lost their phone and recovery codes, or their only passkey, click **Reset two-step sign-in**. It removes the authenticator app, the recovery codes and the passkeys, and signs the person out everywhere.
 3. If they forgot their password, they can use an email link. If the password is the problem, click **Remove password**. It also signs the person out everywhere and cancels any new password they saved but have not confirmed by email.
 4. Click **Send sign-in link** next to a confirmed address, or tell the person to ask for a link on the sign-in page.
 5. The person signs in with the link and sets up two-step sign-in or a password again in their settings.
+
+</Steps>
 
 For a moderator or an administrator, the role does nothing until they turn two-step sign-in on again.
 
@@ -56,9 +62,13 @@ For a moderator or an administrator, the role does nothing until they turn two-s
 
 EELSdb publishes spectra under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). If a contributor cannot publish under it, for example because their funder requires CC BY, they contact the administrators through the licence note on the submit form.
 
+<Steps>
+
 1. Agree the licence with the person. The choices are CC BY 4.0 and CC0.
 2. Open their account page, choose the licence under **Licence**, and click **Save**.
 3. The submit form and their drafts page now ask the person to agree to that licence, and their new spectra get it. A draft gets the licence when they submit it.
+
+</Steps>
 
 Spectra they submitted before keep their licence. To go back, choose **ODbL (default)**. Moderators see the licence on the review page when it is not the ODbL.
 
@@ -66,9 +76,13 @@ Spectra they submitted before keep their licence. To go back, choose **ODbL (def
 
 Use this when one person has two accounts. People who confirm the email address recorded with their spectra from before 2026 merge that account themselves; this is for the other cases.
 
+<Steps>
+
 1. Open the account to **keep**, and use **Merge another account into this one** to search for the other account (name, username, email address, ORCID iD or account number).
 2. Pick it. The confirmation page shows both accounts side by side: names, usernames, roles, email addresses, sign-in methods, recovery codes, sessions, and the numbers of spectra, drafts, submissions, instrument profiles, favourites and tokens. Below it, it lists what moves and what is dropped.
 3. Click **Merge the accounts**. This cannot be undone.
+
+</Steps>
 
 The kept account's name, profile, role, licence and username win. If the other account has a higher role, the page says so, and the role is not moved. Change it on the account page afterwards if it should be. Do the same for the licence if the other account had one agreed. Spectra already submitted keep their licence.
 
@@ -116,9 +130,13 @@ Above the switches, a warning says how many accounts have no switched-on way to 
 
 To switch methods off:
 
+<Steps>
+
 1. Untick them and click **Review and save**. Nothing changes yet.
 2. The confirmation page shows, in large text, how many accounts would have no switched-on way to sign in (with only ORCID on: "37 accounts have no linked ORCID iD and would not be able to sign in"), how many have none today, and for each method you switch off how many accounts sign in with it now.
 3. If any account would be locked out, type that number to confirm. If none would be, tick the box. Then click **Switch off**.
+
+</Steps>
 
 EELSdb refuses the change, and says why, when:
 
@@ -129,8 +147,12 @@ The counts are saved with the change in **Recent changes**. Switching methods ba
 
 #### Moving to ORCID only
 
+<Steps>
+
 1. Ask people to link ORCID while they can still sign in. The banner asks everyone with no linked ORCID iD.
 2. Link ORCID to your own account.
 3. Untick every method except ORCID, and check the count on the confirmation page.
+
+</Steps>
 
 While ORCID is the only method on, the banner tells people without a linked iD that ORCID is how they sign in, and it cannot be hidden. Someone who signs in with an ORCID iD that matches no account is asked to create the account and contact you to merge their old one into it (see [Merge two accounts](#merge-two-accounts)).
