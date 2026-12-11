@@ -33,7 +33,7 @@ export default {
       const nonce = crypto.randomUUID().replaceAll("-", "");
       out.headers.set(
         "Content-Security-Policy",
-        `script-src 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
+        `script-src 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
       );
       out = new HTMLRewriter().on('script:not([type*="json"])', { element: (el) => void el.setAttribute("nonce", nonce) }).transform(out);
     }

@@ -20,11 +20,11 @@ This record lists the rules that the code must follow. The rules come from secur
 
 ### Content-Security-Policy
 
-- Every HTML response that does not set its own policy gets `script-src 'nonce-…' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`. The nonce is new for each response.
+- Every HTML response that does not set its own policy gets `script-src 'nonce-…' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`. The nonce is new for each response.
 - `src/index.ts` adds the nonce to every `<script>` in the response with `HTMLRewriter`, except JSON data blocks. Pages do not handle the nonce.
 - Because of this, the policy stops scripts that reach the page through the DOM (`innerHTML`, inline event handlers, `javascript:` URLs). It does not stop a `<script>` tag that the server writes into the HTML. JSX escaping must stop those. If unescaped user HTML can ever reach a page, give the nonce to the JSX instead.
 - `'strict-dynamic'` lets nonced scripts load others: Pyodide from jsDelivr, Turnstile from Cloudflare and the `vendor/` libraries. No host list is necessary.
-- Pyodide compiles WebAssembly on the page, so it needs `'wasm-unsafe-eval'`. The peak finder's worker (`/peaks-worker.js`) is a static file and has no policy of its own.
+- Pyodide compiles WebAssembly on the page, so it needs `'wasm-unsafe-eval'`. The peak finder's worker (`/peaks-worker.js`) is a static file and has no policy of its own. The docs' **Run code** button starts its Python worker from a `blob:` URL, so `worker-src` allows `blob:`. Only a script that already runs on the page can make one.
 - Do not use inline event handlers (`onclick`, `onsubmit`). The policy blocks them. For a confirmation before a form submits, use `data-confirm="Question?"` on the `<form>`.
 - Only `script-src` and its related directives are set. Images, styles, frames and `fetch` are not limited, because they do not run code and a limit would break embeds and avatars.
 
