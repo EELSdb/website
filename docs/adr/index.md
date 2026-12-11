@@ -48,6 +48,7 @@ These records explain the main design decisions in EELSdb. Each record gives the
 | [0013. Beam energy and angles](/docs/adr/0013-beam-energy-and-angles/) | Each beam energy and angle records where its value came from, and "unknown" is a valid value. |
 | [0016. Edge suggestions](/docs/adr/0016-edge-suggestions/) | A numpy detector adds the edges it finds to the submission; the contributor removes any that are wrong. |
 | [0017. No Python package](/docs/adr/0017-no-package-drafts-api/) | EELSdb has no Python package or CLI. Scripts submit in bulk as drafts, which a person confirms. |
+| [0042. Review reminders for moderators](/docs/adr/0042-moderator-review-reminders/) | While anything is waiting for review, one moderator gets one email each weekday, and the moderators take turns. |
 
 ## Accounts
 

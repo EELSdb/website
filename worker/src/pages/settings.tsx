@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { FRESH_SIGN_IN_HOURS, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PROVIDERS, methodsOn, requireUser, safeNext, sessionId, sha256, signInAgainUrl, signOutOtherSessions, signedInRecently, syncEmails, unclaimedAccountForEmail, type AppEnv } from "../auth";
+import { FRESH_SIGN_IN_HOURS, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PROVIDERS, methodsOn, requireUser, safeNext, sessionId, sha256, signInAgainUrl, signOutOtherSessions, signedInRecently, syncEmails, unclaimedAccountForEmail, type AppEnv, type User } from "../auth";
 import { mergeAccounts, outranks } from "../merge";
 import { sendEmail } from "../email";
 import { hashPassword } from "../password";
@@ -7,7 +7,7 @@ import { AuthPage } from "./account";
 import { MAX_PASSKEYS, addPasskey, registrationOptions } from "../passkeys";
 import { MAX_SECOND_STEP_FAILURES, makeRecoveryCodes, matchingStep, newSecret, otpauthUri, spendCode } from "../totp";
 import { HAS_PAGE_SQL } from "./profile";
-import { LicenceSection } from "../admin-users";
+import { LicenceSection, ReviewRotaForm, longDate, pausedUntil } from "../admin-users";
 import { AccountLayout, SETTINGS_PAGES, type AccountPage, type Notice } from "./layout";
 import { ContactFields, DetailsFields, EmailList, LinkFields, PictureChoice, VERIFY_HOURS, MAX_EMAILS_PER_DAY, addEmail, allowEmail, emailOf, makePrimary, pictureState, removeEmail, resendVerification, saveProfile, storedProfile, text, type EmailRow, type Profile } from "../account-edit";
 
@@ -25,6 +25,10 @@ const PASSWORD_LINK_MINUTES = 60;
 const NOTICES: Record<string, Notice> = {
   profile: ["success", "Profile saved."],
   licence: ["success", "Licence saved."],
+  "review-reminders": ["success", "Review reminders saved."],
+  paused: ["success", "Review reminders paused."],
+  resumed: ["success", "Review reminders back on."],
+  "pause-bad": ["error-summary", "Pick a date between tomorrow and a year from now."],
   theme: ["success", "Appearance saved."],
   sent: ["info", `If that address can be added, we have emailed it a link. The link works for ${VERIFY_HOURS} hours.`],
   limit: ["error-summary", `You can add up to ${MAX_EMAILS_PER_DAY} addresses a day. Please try again tomorrow.`],
@@ -139,6 +143,7 @@ async function renderSettings(c: C, page: Page, form?: { values: Profile; errors
           </section>
         </form>
         {user.role === "admin" && <LicenceSection id={user.id} licence={user.licence} whose="your" />}
+        {user.role !== "user" && <ReviewReminders user={user} />}
 </>
         )}
 
@@ -414,6 +419,47 @@ settings.get("/account/settings/", (c) => c.redirect(pageUrl("profile")));
 for (const page of ["profile", "emails", "sign-in", "two-step", "tokens"] as const) {
   settings.get(pageUrl(page), requireUser, async (c) => c.html(await renderSettings(c, page)));
 }
+
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+function ReviewReminders(props: { user: User }) {
+  const u = props.user;
+  const until = pausedUntil(u.review_paused_until);
+  return (
+    <section class="settings-section" aria-labelledby="h-review-reminders" id="review-reminders">
+      <h2 id="h-review-reminders">Review reminders</h2>
+      <p class="hint">When submissions are waiting for review, EELSdb emails one moderator each weekday, taking turns.</p>
+      {!u.review_reminders ? (
+        <div class="settings-form">
+          <p>You are not in the rotation.{u.role !== "admin" && " An admin can put you back."}</p>
+        </div>
+      ) : until ? (
+        <form method="post" action="/account/settings/review-reminders/" class="settings-form">
+          <p>Paused until {longDate(until)}.</p>
+          <div><button class="button secondary" type="submit" name="until" value="">Resume now</button></div>
+        </form>
+      ) : (
+        <form method="post" action="/account/settings/review-reminders/" class="settings-form">
+          <label for="pause-until">Pause reminders until</label>
+          <div class="inline-form">
+            <input type="date" id="pause-until" name="until" min={day(1)} max={day(365)} required />
+            <button class="button secondary" type="submit">Pause</button>
+          </div>
+        </form>
+      )}
+      {u.role === "admin" && <ReviewRotaForm id={u.id} on={u.review_reminders ?? 1} whose="your" />}
+    </section>
+  );
+}
+
+settings.post("/account/settings/review-reminders/", requireUser, async (c) => {
+  const user = c.get("user")!;
+  if (user.role === "user") return c.text("Only moderators get review reminders.", 403);
+  const until = String((await c.req.parseBody()).until ?? "");
+  if (until && !(/^\d{4}-\d{2}-\d{2}$/.test(until) && until > day(0) && until <= day(365))) return back(c, "profile", "pause-bad", "#review-reminders");
+  await c.env.DB.prepare("UPDATE users SET review_paused_until = ? WHERE id = ?").bind(until || null, user.id).run();
+  return back(c, "profile", until ? "paused" : "resumed", "#review-reminders");
+});
 
 const back = (c: C, page: Page, notice: string, hash = "") => c.redirect(`${pageUrl(page)}?notice=${notice}${hash}`);
 

@@ -11,7 +11,7 @@ Open **Accounts** from the moderation page. Like all admin pages, they need [two
 ## Safety rules
 
 - Every change needs a sign-in in the last 2 hours. If you signed in earlier, EELSdb takes you to the sign-in page, then back to the page to make the change again.
-- You cannot use these pages on your own account. Use your own [settings](/docs/share/sign-in/). This also means you can never remove the last administrator. The one exception is your licence, which you set under **Licence** on your own profile settings.
+- You cannot use these pages on your own account. Use your own [settings](/docs/share/sign-in/). This also means you can never remove the last administrator. The exceptions are your licence and whether you get review reminders, which you set under **Licence** and **Review reminders** on your own profile settings.
 - You cannot confirm an email address for someone. A confirmed address signs in with an email link, so only the person can confirm it, by opening the link EELSdb sends to the address.
 - You never see passwords, authenticator secrets, recovery codes or sign-in links.
 - Every change is logged on the account's page, with the time and your name. The person gets an email about changes to how they sign in (see below). It does not name you.
@@ -35,6 +35,7 @@ Click a name to open the account page.
 - **Profile:** name, username, job title, affiliation, links and whether the profile is public. The same checks apply as in the person's own settings. You can also change their picture to initials or Gravatar, which deletes an uploaded picture, but you cannot upload one for them.
 - **Role:** user, moderator or administrator. Staff get a username, so they have an author page.
 - **Licence:** the licence the person agrees to when they submit. See [Agree another licence](#agree-another-licence).
+- **Review reminders** (moderators and administrators only): whether the person is in the rotation for the [weekday review reminder](/docs/moderate/review/#review-reminders). Untick it to take them out until you put them back; they get an email about it. If they paused their own reminders, the page shows until when.
 - **Email addresses:** add one (it stays unconfirmed, and EELSdb sends it a confirmation link), send the confirmation link again, make a confirmed address primary, or remove one that is not the primary. For a confirmed address, **Send sign-in link** emails the person a normal sign-in link. You do not see the link. While email links are [switched off](#sign-in-methods), this button is not there.
 - **Sign-in:** linked ORCID, Google and GitHub accounts (you can unlink one), whether a password is set, whether the authenticator app is on and how many recovery codes are left, the passkeys with their last use, and the number of active sessions.
 - **Their work:** links to their spectra, submissions and instrument profiles, and the number of drafts. Drafts are visible only to their owner.

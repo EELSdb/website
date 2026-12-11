@@ -154,13 +154,13 @@ edit.post("/spectra/:slug/edit/", requireUser, async (c) => {
     // Not published yet: the edit applies in full, and a submission sent back for changes returns to the queue.
     statements.push(
       ...coreStatements(db, s.id, form),
-      db.prepare("UPDATE submissions SET status = 'pending' WHERE spectrum_id = ? AND kind = 'new' AND status = 'changes_requested'").bind(s.id),
+      db.prepare("UPDATE submissions SET status = 'pending', resubmitted_at = datetime('now') WHERE spectrum_id = ? AND kind = 'new' AND status = 'changes_requested'").bind(s.id),
       db.prepare("INSERT INTO history (spectrum_id, user_id, change_json) VALUES (?, ?, ?)")
         .bind(s.id, user.id, JSON.stringify({ action: "edited", changes: { core: [JSON.parse(core(before)), JSON.parse(core(form))] } })),
     );
     if (fileKey) statements.push(...replaceOriginal(db, s.id, fileKey, file!, sha256));
   } else if (status === "pending" && statements.length) {
-    statements.push(db.prepare("UPDATE submissions SET status = 'pending' WHERE spectrum_id = ? AND kind = 'new' AND status = 'changes_requested'").bind(s.id));
+    statements.push(db.prepare("UPDATE submissions SET status = 'pending', resubmitted_at = datetime('now') WHERE spectrum_id = ? AND kind = 'new' AND status = 'changes_requested'").bind(s.id));
   }
   if (statements.length) await db.batch(statements);
   return finishForm(c, status === "published" ? back : "/account/submissions/");

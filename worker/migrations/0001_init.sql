@@ -25,7 +25,9 @@ CREATE TABLE users (
   email_summary INTEGER NOT NULL DEFAULT 0,
   email_summary_token TEXT,                 -- in the unsubscribe link, so unsubscribing needs no sign-in
   allow_contact INTEGER NOT NULL DEFAULT 1,
-  show_email INTEGER NOT NULL DEFAULT 1
+  show_email INTEGER NOT NULL DEFAULT 1,
+  review_reminders INTEGER NOT NULL DEFAULT 1,  -- 0: an admin took the moderator out of the review reminder rotation
+  review_paused_until TEXT                      -- YYYY-MM-DD: the moderator's own pause ends on this day
 );
 CREATE INDEX users_legacy_email ON users(legacy_email COLLATE NOCASE);
 CREATE UNIQUE INDEX users_email_summary_token ON users(email_summary_token);
@@ -309,6 +311,7 @@ CREATE TABLE submissions (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   decided_at TEXT,
   decided_by INTEGER REFERENCES users(id),
+  resubmitted_at TEXT,               -- last return to the queue after "changes requested"
   kind TEXT NOT NULL DEFAULT 'new' CHECK (kind IN ('new', 'edit')),
   change_json TEXT                   -- what a pending edit of a published spectrum changes, applied on approval
 );

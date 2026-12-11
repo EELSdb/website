@@ -889,6 +889,7 @@ ul.mod-list { list-style: none; padding: 0; margin: 1.5rem 0 0; border-top: 1px 
 .admin-users table { width: auto; min-width: min(40rem, 100%); }
 .role-form { flex-wrap: nowrap; }
 .role-form :is(select, .button) { padding-block: 0.25rem; }
+.inline-form input[type="date"] { flex: 0 1 auto; }
 
 /* News list: posts grouped under their year */
 .news-index { max-width: 63rem; }

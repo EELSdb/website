@@ -59,7 +59,7 @@ describe("code review fixes", () => {
     const subId = await env.DB.prepare("SELECT id FROM submissions WHERE spectrum_id = ?").bind(id).first<number>("id");
     await post(`/admin/submissions/${subId}/`, mod, { decision: "request_changes", notes: "Add a description." });
     await post("/spectra/needs-work/edit/", owner, submission({ title: "Needs work", description: "Added." }, null as any));
-    expect(await env.DB.prepare("SELECT status FROM submissions WHERE id = ?").bind(subId).first("status")).toBe("pending");
+    expect(await env.DB.prepare("SELECT status, resubmitted_at IS NOT NULL AS resubmitted FROM submissions WHERE id = ?").bind(subId).first()).toEqual({ status: "pending", resubmitted: 1 });
     expect(await (await page("/admin/", mod)).text()).toContain("Needs work");
   });
 

@@ -5,7 +5,7 @@ import type { EmailSummaryData, EmailSummaryEdge, EmailSummaryGroup, EmailSummar
 type Pair = [light: string, dark: string];
 
 // Light / dark pairs from DESIGN.md tokens, as hex (email clients read neither oklch() nor light-dark()).
-const T = {
+export const T = {
   outer: ["#f3f1ed", "#0f0e0d"],
   bg: ["#fbfaf8", "#141312"],
   surface: ["#ffffff", "#1c1b19"],
@@ -25,7 +25,7 @@ const T = {
   ptEmptyInk: ["#bdb6ac", "#4f4a44"],
 } satisfies Record<string, Pair>;
 
-const AVATARS: Pair[] = [
+export const AVATARS: Pair[] = [
   ["#cde1f5", "#2a3f54"],
   ["#f3dec1", "#543e24"],
   ["#cee9d9", "#2a4436"],
@@ -97,7 +97,7 @@ const cssRules = (prefix = "") =>
     .join("");
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" };
-const e = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ESCAPES[c]);
+export const e = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
 const n0 = (n: number) => n.toLocaleString("en-US");
 const SUB = 'style="font-size:72%;line-height:0"';
@@ -141,7 +141,7 @@ function ev(x: number) {
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
 
-function newsDate(published: string) {
+export function newsDate(published: string) {
   const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(published) ? published : `${published.replace(" ", "T")}Z`);
   return Number.isNaN(d.getTime()) ? published : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
@@ -194,7 +194,7 @@ function periodicTable(counts: Record<string, number>) {
   return out.join("") + key;
 }
 
-function button(href: string, label: string, secondary = false) {
+export function button(href: string, label: string, secondary = false) {
   const c = T.accent[0];
   const [cls, fill, fg] = secondary ? ["btn2", "", T.link[0]] : ["btn", ` bgcolor="${c}"`, T.onAccent[0]];
   return (
@@ -204,7 +204,7 @@ function button(href: string, label: string, secondary = false) {
   );
 }
 
-function typeDot(type: string) {
+export function typeDot(type: string) {
   return `<span class="d-${e(type)}" style="color:${typeColor(type)[0]}">&#9679;</span>&nbsp;${e(typeName(type))}`;
 }
 
@@ -241,7 +241,7 @@ function tilesGrid(ts: EmailSummarySpectrum[]) {
   return out.join("");
 }
 
-function initials(name: string) {
+export function initials(name: string) {
   const parts = name.split(/[\s-]+/).filter((p) => /^\p{L}/u.test(p));
   if (!parts.length) return "";
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
@@ -445,71 +445,16 @@ export function renderEmailSummary(d: EmailSummaryData, to: EmailSummaryRecipien
     ...(to ? [`<a class="mut" href="${SITE}/email-summaries/${e(d.month)}/" style="color:${T.muted[0]};text-decoration:underline">View in a browser</a>`] : []),
   ].join(" &nbsp;&middot;&nbsp; ");
 
-  const spacer = "&#8199;&#65279;&#847; ".repeat(60);
-  const ogsc = cssRules("[data-ogsc] ").replace(/\[data-ogsc\] \.(p-bg|o-bg|s-bg)/g, "[data-ogsb] .$1");
-  const html = `<!doctype html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="x-apple-disable-message-reformatting">
-<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
-<title>${e(subject)}</title>
-<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><style>body,table,td,a,p,h1,h2,div,span{font-family:'Segoe UI',Arial,sans-serif!important}.pt td{font-size:8pt!important}</style><![endif]-->
-<!--[if !mso]><!--><style>@font-face{font-family:'Mona Sans';font-weight:200 900;font-display:swap;src:url(${SITE}/fonts/mona-sans-latin-wght-normal.woff2) format('woff2')}</style><!--<![endif]-->
-<style>
-:root{color-scheme:light dark;supported-color-schemes:light dark}
-body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
-table{mso-table-lspace:0;mso-table-rspace:0}
-img{-ms-interpolation-mode:bicubic}
-a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}
-.logo-d{display:none}
-@media (max-width:620px){
-.px{padding-left:20px!important;padding-right:20px!important}
-.h1{font-size:24px!important;line-height:29px!important}
-.tile{max-width:100%!important;margin-right:0!important}
-.tile img{max-width:100%!important}
-.pt td{font-size:9px!important;height:18px!important;padding:2px 0 0 2px!important}
-.ptn{display:none!important}
-.cp{padding-left:14px!important;padding-right:14px!important}
-.dl{width:92px!important}
-}
-@media (prefers-color-scheme:dark){
-${cssRules()}
-.logo-l{display:none!important}.logo-d{display:block!important}
-}
-${ogsc}
-</style>
-</head>
-<body class="o-bg" style="margin:0;padding:0;background-color:${T.outer[0]};font-variant-numeric:tabular-nums">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${e(preheader)}${spacer}</div>
-<table role="presentation" class="o-bg" width="100%" cellpadding="0" cellspacing="0" bgcolor="${T.outer[0]}" style="background-color:${T.outer[0]}">
-<tr><td align="center" style="padding:24px 10px">
-<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
-<table role="presentation" class="p-bg b-line" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:${T.bg[0]};border:1px solid ${T.line[0]};border-radius:8px;border-collapse:separate;font-family:${FONT};color:${T.ink[0]}">
-<tr><td class="px" style="padding:32px 32px 24px">
-<a href="${SITE}/"><img class="logo-l" src="${SITE}/email/logo-light.png" width="208" alt="EELSdb" style="display:block;width:208px;height:auto;border:0;font-size:32px;line-height:40px;font-weight:700;color:${T.ink[0]}"><!--[if !mso]><!--><img class="logo-d" src="${SITE}/email/logo-dark.png" width="208" alt="EELSdb" style="width:208px;height:auto;border:0;mso-hide:all"><!--<![endif]--></a>
-<p class="ink" style="margin:22px 0 0;font-size:17px;line-height:26px;color:${T.ink[0]}">${e(INTRO).replace("X-ray", '<span style="white-space:nowrap">X-ray</span>')}</p>
-<p class="mut" style="margin:6px 0 0;font-size:15px;line-height:23px;color:${T.muted[0]}">${e(WHY)} (<a class="mut" href="${SETTINGS}" style="color:${T.muted[0]};text-decoration:underline">settings</a>).</p>
-</td></tr>
-<tr><td class="px" style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="b-rule" style="border-top:1px solid ${T.rule[0]};font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>
-${newsHtml}
+  const html = emailHtml({
+    subject,
+    preheader,
+    intro: `<p class="ink" style="margin:22px 0 0;font-size:17px;line-height:26px;color:${T.ink[0]}">${e(INTRO).replace("X-ray", '<span style="white-space:nowrap">X-ray</span>')}</p>
+<p class="mut" style="margin:6px 0 0;font-size:15px;line-height:23px;color:${T.muted[0]}">${e(WHY)} (<a class="mut" href="${SETTINGS}" style="color:${T.muted[0]};text-decoration:underline">settings</a>).</p>`,
+    body: `${newsHtml}
 ${spectraHtml}
-${SHARE}
-<tr><td class="px" style="padding:32px 32px 28px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="b-rule mut" style="border-top:1px solid ${T.rule[0]};padding-top:20px;font-size:13px;line-height:20px;color:${T.muted[0]}">
-${to ? `<p style="margin:0 0 8px">Sent to ${e(to.email)}.</p>\n` : ""}<p style="margin:0 0 8px">${footerLinks}</p>
-<p style="margin:0">EELS Data Base &middot; <a class="mut" href="${SITE}/" style="color:${T.muted[0]};text-decoration:none">eelsdb.eu</a> &middot; Open reference spectra for EELS and XAS.</p>
-</td></tr></table>
-</td></tr>
-</table>
-<!--[if mso]></td></tr></table><![endif]-->
-</td></tr></table>
-</body>
-</html>
-`;
+${SHARE}`,
+    footer: `${to ? `<p style="margin:0 0 8px">Sent to ${e(to.email)}.</p>\n` : ""}<p style="margin:0 0 8px">${footerLinks}</p>`,
+  });
 
   return { subject, preheader, html, text: textVersion(d, to, h1, lede, groups, rest, featured) };
 }
@@ -557,4 +502,70 @@ function textVersion(d: EmailSummaryData, to: EmailSummaryRecipient, h1: string,
   if (rest.length) lines.push(`Also shared this month: ${rest.map((g) => `${g.name} (${g.count})`).join(", ")}`, "");
   if (n > groups.reduce((s, g) => s + g.spectra.length, 0)) lines.push(`Browse all ${n0(n)} new spectra: ${BROWSE_ALL}`, "");
   return [...lines, ...footer].join("\n") + "\n";
+}
+
+/** The page every EELSdb HTML email shares: logo, colours with dark mode, a 600px column and the closing line. `intro`, `body` and `footer` are HTML. */
+export function emailHtml(o: { subject: string; preheader: string; intro: string; body: string; footer: string }) {
+  const spacer = "&#8199;&#65279;&#847; ".repeat(60);
+  const ogsc = cssRules("[data-ogsc] ").replace(/\[data-ogsc\] \.(p-bg|o-bg|s-bg)/g, "[data-ogsb] .$1");
+  return `<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>${e(o.subject)}</title>
+<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><style>body,table,td,a,p,h1,h2,div,span{font-family:'Segoe UI',Arial,sans-serif!important}.pt td{font-size:8pt!important}</style><![endif]-->
+<!--[if !mso]><!--><style>@font-face{font-family:'Mona Sans';font-weight:200 900;font-display:swap;src:url(${SITE}/fonts/mona-sans-latin-wght-normal.woff2) format('woff2')}</style><!--<![endif]-->
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
+table{mso-table-lspace:0;mso-table-rspace:0}
+img{-ms-interpolation-mode:bicubic}
+a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}
+.logo-d{display:none}
+@media (max-width:620px){
+.px{padding-left:20px!important;padding-right:20px!important}
+.h1{font-size:24px!important;line-height:29px!important}
+.tile{max-width:100%!important;margin-right:0!important}
+.tile img{max-width:100%!important}
+.pt td{font-size:9px!important;height:18px!important;padding:2px 0 0 2px!important}
+.ptn{display:none!important}
+.cp{padding-left:14px!important;padding-right:14px!important}
+.dl{width:92px!important}
+}
+@media (prefers-color-scheme:dark){
+${cssRules()}
+.logo-l{display:none!important}.logo-d{display:block!important}
+}
+${ogsc}
+</style>
+</head>
+<body class="o-bg" style="margin:0;padding:0;background-color:${T.outer[0]};font-variant-numeric:tabular-nums">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${e(o.preheader)}${spacer}</div>
+<table role="presentation" class="o-bg" width="100%" cellpadding="0" cellspacing="0" bgcolor="${T.outer[0]}" style="background-color:${T.outer[0]}">
+<tr><td align="center" style="padding:24px 10px">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+<table role="presentation" class="p-bg b-line" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:${T.bg[0]};border:1px solid ${T.line[0]};border-radius:8px;border-collapse:separate;font-family:${FONT};color:${T.ink[0]}">
+<tr><td class="px" style="padding:32px 32px 24px">
+<a href="${SITE}/"><img class="logo-l" src="${SITE}/email/logo-light.png" width="208" alt="EELSdb" style="display:block;width:208px;height:auto;border:0;font-size:32px;line-height:40px;font-weight:700;color:${T.ink[0]}"><!--[if !mso]><!--><img class="logo-d" src="${SITE}/email/logo-dark.png" width="208" alt="EELSdb" style="width:208px;height:auto;border:0;mso-hide:all"><!--<![endif]--></a>
+${o.intro}
+</td></tr>
+<tr><td class="px" style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="b-rule" style="border-top:1px solid ${T.rule[0]};font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>
+${o.body}
+<tr><td class="px" style="padding:32px 32px 28px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="b-rule mut" style="border-top:1px solid ${T.rule[0]};padding-top:20px;font-size:13px;line-height:20px;color:${T.muted[0]}">
+${o.footer}
+<p style="margin:0">EELS Data Base &middot; <a class="mut" href="${SITE}/" style="color:${T.muted[0]};text-decoration:underline">eelsdb.eu</a> &middot; Open reference spectra for EELS and XAS.</p>
+</td></tr></table>
+</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
+</body>
+</html>
+`;
 }
