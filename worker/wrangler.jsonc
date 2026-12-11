@@ -29,7 +29,8 @@
   // Bounce and complaint events of Email Sending for eelsdb.eu: the queue subscribes to them (ADR 0022).
   "queues": { "consumers": [{ "queue": "eelsdb-email-events" }] },
   // Daily: delete old drafts, contact messages, rate-limit events and expired password links, and copy usage counts into D1.
-  "triggers": { "crons": ["17 3 * * *"] },
+  // Weekdays at 14:00 UTC: email the moderator whose turn it is (MODERATOR_ROTA_CRON, keep in sync).
+  "triggers": { "crons": ["17 3 * * *", "0 14 * * MON-FRI"] },
   // Caps the CPU one invocation can bill (Workers Paid default: 30 s); env.dev inherits it. The heaviest work,
   // a PBKDF2 password hash, needs well under 1 s.
   "limits": { "cpu_ms": 2000 },

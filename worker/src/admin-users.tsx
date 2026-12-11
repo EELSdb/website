@@ -20,6 +20,7 @@ const NOTICES: Record<string, Notice> = {
   profile: ["success", "Profile saved."],
   role: ["success", "Role saved."],
   licence: ["success", "Licence saved."],
+  "review-reminders": ["success", "Review reminders saved."],
   sent: ["success", "Added, and a confirmation link was sent to the address. It stays unconfirmed until the person opens it."],
   limit: ["error-summary", "That account has had its daily limit of confirmation emails. Try again tomorrow."],
   "email-bad": ["error-summary", "That does not look like an email address."],
@@ -42,6 +43,7 @@ const ACTION_LABELS: Record<string, string> = {
   avatar_removed: "Picture removed",
   role_changed: "Role changed",
   licence_changed: "Licence changed",
+  review_reminders_changed: "Review reminders changed",
   email_added: "Email address added",
   email_verification_sent: "Confirmation link sent",
   email_primary_changed: "Primary address changed",
@@ -110,6 +112,20 @@ export const LicenceSection = (props: { id: number; licence: string | null; whos
   </section>
 );
 
+export const longDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/** A pause is over on its last day: the rota includes the person again from that date. */
+export const pausedUntil = (until: string | null | undefined) => (until && until > new Date().toISOString().slice(0, 10) ? until : null);
+
+/** On the account page of moderators and admins, and on an admin's own profile settings. */
+export const ReviewRotaForm = (props: { id: number; on: number; whose: string }) => (
+  <form method="post" action={`/admin/users/${props.id}/review-reminders/`} class="settings-form">
+    <input type="hidden" name="on" value="0" />
+    <label class="check"><input type="checkbox" name="on" value="1" checked={!!props.on} /> Include {props.whose === "your" ? "me" : "them"} in the review reminder rotation</label>
+    <p class="hint">Only admins see this. Moderators can only pause their own reminders until a date.</p>
+    <div><button class="button secondary" type="submit">Save</button></div>
+  </form>
+);
+
 // ---- List -----------------------------------------------------------------------------------
 
 adminUsers.get("/admin/users/", async (c) => {
@@ -171,7 +187,7 @@ async function renderUser(c: C, id: number, form?: { values: Record<string, stri
   const [{ results: [u] }, { results: emails }, { results: identities }, { results: totpRows }, { results: passkeys }, { results: sessionRows }, { results: log }, { results: spectra }, { results: submissions }, { results: instruments }] =
     await db.batch<any>([
       db.prepare(
-        `SELECT u.id, u.display_name, u.slug, u.role, u.licence, u.created_at, u.avatar_key, u.orcid, u.password_hash IS NOT NULL AS has_password,
+        `SELECT u.id, u.display_name, u.slug, u.role, u.licence, u.review_reminders, u.review_paused_until, u.created_at, u.avatar_key, u.orcid, u.password_hash IS NOT NULL AS has_password,
                 ${HAS_PAGE_SQL} AS has_page,
                 (SELECT COUNT(*) FROM spectra s WHERE s.owner_id = u.id AND s.status = 'draft') AS drafts
          FROM users u WHERE u.id = ?`,
@@ -238,6 +254,14 @@ async function renderUser(c: C, id: number, form?: { values: Record<string, stri
         </section>
 
         <LicenceSection id={u.id} licence={u.licence} whose="this person's" />
+
+        {staff && (
+          <section class="settings-section" aria-labelledby="h-review-reminders">
+            <h2 id="h-review-reminders">Review reminders</h2>
+            {pausedUntil(u.review_paused_until) && <p>They paused their reminders until {longDate(u.review_paused_until)}.</p>}
+            <ReviewRotaForm id={u.id} on={u.review_reminders} whose="this person's" />
+          </section>
+        )}
 
         <section class="settings-section" aria-labelledby="h-emails">
           <h2 id="h-emails">Email addresses</h2>
@@ -509,6 +533,16 @@ action("licence/", async (c, p) => {
   const own = p.id === c.get("user")!.id;
   await record(c, p, "licence_changed", { from, to: licence }, own ? undefined : `New spectra you submit will be published under ${LICENCES[licence].name}.`);
   return "licence";
+}, { self: true });
+
+action("review-reminders/", async (c, p) => {
+  const on = (await c.req.parseBody()).on === "1" ? 1 : 0;
+  const from = await c.env.DB.prepare("SELECT review_reminders FROM users WHERE id = ?").bind(p.id).first<number>("review_reminders");
+  if (on === from) return "review-reminders";
+  await c.env.DB.prepare("UPDATE users SET review_reminders = ? WHERE id = ?").bind(on, p.id).run();
+  const own = p.id === c.get("user")!.id;
+  await record(c, p, "review_reminders_changed", { to: on ? "on" : "off" }, own ? undefined : on ? "You are back in the rotation for review reminder emails." : "You no longer get review reminder emails.");
+  return "review-reminders";
 }, { self: true });
 
 action("profile/", async (c, p) => {

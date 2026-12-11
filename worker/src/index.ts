@@ -8,6 +8,7 @@ import { rollupUsage } from "./usage";
 import { runEmailSummary } from "./email-summaries/send";
 import { IS_PRODUCTION, apiPath } from "./site";
 import { handleEmailEvent, type EmailEvent } from "./email";
+import { MODERATOR_ROTA_CRON, runModeratorRota } from "./moderator-rota";
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -41,6 +42,7 @@ export default {
     return out;
   },
   async scheduled(controller, env, ctx) {
+    if (controller.cron === MODERATOR_ROTA_CRON) return ctx.waitUntil(runModeratorRota(env));
     ctx.waitUntil(deleteOldDrafts(env));
     ctx.waitUntil(deleteOldMessages(env));
     ctx.waitUntil(deleteExpiredPasswordChanges(env));
