@@ -3,6 +3,8 @@ title: Review submissions
 description: How EELSdb moderators check submissions and instrument profiles on the moderation page.
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+
 Moderators check each new spectrum, each edit to the data of a spectrum, and each new instrument profile version before EELSdb publishes it.
 An administrator gives the moderator role on the user's page under **Accounts** in the admin area. See [Manage accounts](/docs/moderate/accounts/).
 The [moderators page](/moderators/) lists the current moderators.
@@ -21,6 +23,8 @@ Moderators must turn on [two-step sign-in](/docs/share/sign-in/#two-step-sign-in
 
 ## Review a submission
 
+<Steps>
+
 1. Open the [moderation page](/admin/). It lists the submissions and the instrument profile versions that wait for a decision.
 2. Open a submission. The line under the title names the licence if it is not the ODbL, because an administrator agreed another one with the submitter. The page shows:
    - the files;
@@ -28,6 +32,8 @@ Moderators must turn on [two-step sign-in](/docs/share/sign-in/#two-step-sign-in
    - **Checks at submission**: the results of the checks in the submitter's browser, or a note that their browser did not run them;
    - for an edit, the proposed values.
 3. Read the results, choose a decision, add notes for the submitter, and save.
+
+</Steps>
 
 What each decision does:
 

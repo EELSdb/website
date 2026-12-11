@@ -3,15 +3,21 @@ title: Prepare drafts with an assistant
 description: Let an AI assistant or a script prepare many spectra as drafts, then check them and submit them on the website.
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+
 To share many spectra, let an AI assistant or a script prepare them as drafts. An assistant can read the file headers and your notes and fill in the form for each spectrum. You then check each draft on the website and submit it.
 
 A draft is not public, and moderators do not see it. Nothing goes to review until you submit it.
 
 ## Make a token
 
+<Steps>
+
 1. [Sign in](/docs/share/sign-in/) and open **Settings**, then [**API tokens**](/account/settings/tokens/).
 2. Type a label, for example "laptop", and click **Make a token**.
 3. Copy the token. The page shows it only once.
+
+</Steps>
 
 A token can only make drafts in your account. It cannot submit, publish or change anything else. Treat it like a password. Revoke it on the same page (**Settings**, **API tokens**) when you no longer need it. Making or revoking a token needs a sign-in in the last 2 hours: if yours is older, EELSdb takes you to the sign-in page first.
 
@@ -28,9 +34,13 @@ Give the token to the assistant in an environment variable or a file, not in the
 
 To submit a draft you need a [confirmed email address](/docs/share/submit/#confirmed-email-address), and a [linked ORCID iD](/docs/share/submit/#orcid-id) if the site requires one. Making drafts, and checking them, does not need either. The drafts page and the check page say what is missing, with a button to fix it.
 
+<Steps>
+
 1. Open [Your drafts](/account/drafts/). The table shows each draft with its file, beam energy and angles, and where each value came from. "Unknown" means the assistant did not find the value.
 2. Click a draft to open it in the submit form. The form plots the spectrum and runs the [file checks](/docs/share/checks/) in your browser. Correct what is wrong.
 3. Agree to the licence and click **Submit for review**.
+
+</Steps>
 
 To send several drafts at once, choose them in the table, agree to the licence and click **Submit the chosen drafts for review**. Open at least one of them first to check that the assistant filled in the form correctly.
 

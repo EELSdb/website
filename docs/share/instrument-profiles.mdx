@@ -3,6 +3,8 @@ title: Instrument profiles
 description: Record the calibrated convergence and collection angles of a microscope, so that contributors can pick them on the submit form.
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+
 An instrument profile holds the calibrated convergence and collection semi-angles of one microscope, for each setting.
 Facility staff keep the profiles.
 A contributor who chooses a profile on the submit form gets one-click calibrated angles instead of a guess.
@@ -10,6 +12,8 @@ A contributor who chooses a profile on the submit form gets one-click calibrated
 The [instrument profiles page](/instruments/) lists every approved profile.
 
 ## Add an instrument
+
+<Steps>
 
 1. Sign in and open the [instrument profiles page](/instruments/).
 2. Click **Add an instrument**.
@@ -23,6 +27,8 @@ The [instrument profiles page](/instruments/) lists every approved profile.
    - Type the **Semi-angle (mrad)** and its uncertainty **± (mrad)**.
 5. Add notes, for example how and when you measured the calibrations.
 6. Click the button to save the profile.
+
+</Steps>
 
 A moderator approves each new profile before contributors can choose it.
 
