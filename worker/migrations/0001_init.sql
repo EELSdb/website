@@ -27,10 +27,13 @@ CREATE TABLE users (
   allow_contact INTEGER NOT NULL DEFAULT 1,
   show_email INTEGER NOT NULL DEFAULT 1,
   review_reminders INTEGER NOT NULL DEFAULT 1,  -- 0: an admin took the moderator out of the review reminder rotation
-  review_paused_until TEXT                      -- YYYY-MM-DD: the moderator's own pause ends on this day
+  review_paused_until TEXT,                     -- YYYY-MM-DD: the moderator's own pause ends on this day
+  christmas_card INTEGER NOT NULL DEFAULT 1,
+  christmas_card_token TEXT                     -- in the card's unsubscribe link
 );
 CREATE INDEX users_legacy_email ON users(legacy_email COLLATE NOCASE);
 CREATE UNIQUE INDEX users_email_summary_token ON users(email_summary_token);
+CREATE UNIQUE INDEX users_christmas_card_token ON users(christmas_card_token);
 
 CREATE TABLE identities (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -415,6 +418,22 @@ CREATE TABLE email_summary_sends (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   sent_at TEXT,
   PRIMARY KEY (month, user_id)
+);
+
+-- Christmas card (ADR 0043)
+
+CREATE TABLE christmas_cards (
+  year INTEGER PRIMARY KEY,
+  data_json TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE christmas_card_sends (
+  year INTEGER NOT NULL REFERENCES christmas_cards(year) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  data_json TEXT NOT NULL,
+  sent_at TEXT,
+  PRIMARY KEY (year, user_id)
 );
 
 -- Site administration and housekeeping

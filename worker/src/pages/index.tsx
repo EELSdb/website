@@ -35,6 +35,7 @@ import { MAIL_ADDRESS } from "../email";
 import { drafts } from "../submit/drafts";
 import { og } from "../og/index";
 import { unsubscribe } from "../email-summaries/unsubscribe";
+import { christmasUnsubscribe } from "../christmas-card/routes";
 import { emailSummaryPages } from "../email-summaries/archive";
 import { parseAccession } from "../accession";
 
@@ -47,6 +48,7 @@ pages.use(async (c, next) => {
 });
 pages.route("/og", og);
 pages.route("/email-summaries/unsubscribe", unsubscribe);
+pages.route("/christmas-card/unsubscribe", christmasUnsubscribe);
 pages.use(csrf());
 pages.use(loadUser);
 pages.route("/", account);

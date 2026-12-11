@@ -6,6 +6,7 @@ import { getSettings, logChange, setSetting } from "../settings";
 import { MONTH, emailSummaryMonths, monthEmailSummary, type EmailSummaryMonth } from "./data";
 import { sendEmailSummary } from "./send";
 import { MAIL_ADDRESS } from "../email";
+import { ChristmasCardSection, christmasCardAdminData } from "../christmas-card/routes";
 
 /** The summary-email switch and test sends, for admins. Mounted inside the staff area. */
 export const emailSummaryAdmin = new Hono<AppEnv>();
@@ -31,6 +32,9 @@ const NOTICES: Record<string, Notice> = {
   "bad-address": ["error-summary", `Give up to ${MAX_TEST_ADDRESSES} email addresses, separated by commas, spaces or new lines.`],
   nothing: ["warning", "That month had no news and no new spectra, so it has no summary email."],
   capped: ["warning", "Not all tests were sent: today's emails are close to the daily cap."],
+  "christmas-sent": ["success", "The Christmas card was sent to you as a test."],
+  "christmas-no-account": ["error-summary", "No account matches that, so nothing was sent."],
+  "christmas-no-address": ["error-summary", "Your account has no confirmed address that receives mail, so the test was not sent."],
 };
 
 // Keeps the "View on the web" link on the chosen month.
@@ -38,7 +42,7 @@ const VIEW_SCRIPT = `(function(){var s=document.getElementById("email-summary-mo
 
 emailSummaryAdmin.get("/admin/email-summaries/", async (c) => {
   const db = c.env.DB;
-  const [settings, counts, months, me, { results: summaries }] = await Promise.all([
+  const [settings, counts, months, me, { results: summaries }, christmas] = await Promise.all([
     getSettings(db),
     db.prepare(`SELECT COUNT(*) AS readers, SUM(NOT EXISTS (${MAIL_ADDRESS})) AS unconfirmed FROM users u WHERE u.email_summary = 1`).first<{ readers: number; unconfirmed: number | null }>(),
     emailSummaryMonths(db),
@@ -47,6 +51,7 @@ emailSummaryAdmin.get("/admin/email-summaries/", async (c) => {
       `SELECT d.month, d.created_at, COUNT(ds.user_id) AS recipients, COUNT(ds.sent_at) AS sent
        FROM email_summaries d LEFT JOIN email_summary_sends ds ON ds.month = d.month GROUP BY d.month ORDER BY d.month DESC LIMIT 24`,
     ).all<{ month: string; created_at: string; recipients: number; sent: number }>(),
+    christmasCardAdminData(db),
   ]);
   const on = settings.email_summary_enabled === "1";
   const asked = c.req.query("month");
@@ -133,6 +138,8 @@ emailSummaryAdmin.get("/admin/email-summaries/", async (c) => {
         ) : (
           <p class="muted">No summary email has gone out yet.</p>
         )}
+
+        <ChristmasCardSection on={settings.christmas_card_enabled === "1"} {...christmas} me={c.get("user")!} />
       </div>
     </AccountLayout>,
   );

@@ -6,6 +6,7 @@ import { deleteUnusedNewsImages } from "./news";
 import { deleteExpiredPasswordChanges } from "./pages/settings";
 import { rollupUsage } from "./usage";
 import { runEmailSummary } from "./email-summaries/send";
+import { runChristmasCard } from "./christmas-card/send";
 import { IS_PRODUCTION, apiPath } from "./site";
 import { handleEmailEvent, type EmailEvent } from "./email";
 import { MODERATOR_ROTA_CRON, runModeratorRota } from "./moderator-rota";
@@ -49,8 +50,11 @@ export default {
     ctx.waitUntil(deleteUnusedNewsImages(env, controller.scheduledTime));
     // Each kind must outlast the longest window counted over it.
     ctx.waitUntil(env.DB.prepare("DELETE FROM rate_events WHERE at < datetime('now', CASE kind WHEN 'email_sent' THEN '-30 days' ELSE '-1 day' END)").run());
-    ctx.waitUntil(rollupUsage(env, controller.scheduledTime));
+    const usage = rollupUsage(env, controller.scheduledTime);
+    ctx.waitUntil(usage);
     ctx.waitUntil(runEmailSummary(env, new Date(controller.scheduledTime)));
+    // After the rollup, so the card counts yesterday's usage.
+    ctx.waitUntil(usage.catch(() => {}).then(() => runChristmasCard(env, new Date(controller.scheduledTime))));
   },
   // Bounce and complaint events of Email Sending. A throw retries the whole batch.
   async queue(batch, env) {
