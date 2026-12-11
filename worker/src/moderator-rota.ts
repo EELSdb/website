@@ -15,6 +15,8 @@ const ROTA_NOTE = "This reminder goes to one moderator at a time. Anything you d
 
 /** More would push the email past Gmail's clipping limit after a bulk submission. */
 const LIST_MAX = 20;
+/** Held back from the email cap, so the admin alert can still go out when the cap stops a reminder. */
+const ALERT_ROOM = { day: 10, days30: 10 };
 
 type Item = { title: string; url: string; meta: string };
 type Person = { submitter: string | null; avatar: string | null };
@@ -41,6 +43,12 @@ export function waitingFor(since: string, now: number) {
   return days < 1 ? "waiting less than a day" : `waiting ${days} ${days === 1 ? "day" : "days"}`;
 }
 
+/** "3 submissions", "1 instrument profile", or "4 items" when both kinds wait. */
+export function waitingCount(subs: number, profiles: number) {
+  const n = subs + profiles;
+  return `${n} ${!profiles ? "submission" : !subs ? "instrument profile" : "item"}${n === 1 ? "" : "s"}`;
+}
+
 /** The reminder for one moderator, as HTML and plain text. */
 export function renderReminder(w: Waiting, to: string, now = Date.now()) {
   const n = w.subs.length + w.profiles.length;
@@ -54,7 +62,7 @@ export function renderReminder(w: Waiting, to: string, now = Date.now()) {
   ];
   const shown = items.slice(0, LIST_MAX);
   const more = n - shown.length;
-  const headline = `${n} ${n === 1 ? "submission" : "submissions"} waiting for review`;
+  const headline = `${waitingCount(w.subs.length, w.profiles.length)} waiting for review`;
   const subject = `[EELSdb] ${headline}`;
   const muted = (html: string, style = "") => `<p class="mut" style="margin:0;${style}font-size:14px;line-height:21px;color:${T.muted[0]}">${html}</p>`;
 
@@ -128,32 +136,30 @@ export async function runModeratorRota(env: Env) {
   const turn = [...mods.filter((m) => m.id > lastId), ...mods.filter((m) => m.id <= lastId)];
 
   const skipped: string[] = [];
+  let noAddress = false;
   let reached: number | null = null;
+  let capped = false;
   for (const m of turn) {
-    let ok = false;
     if (m.email) {
       try {
-        ok = await sendEmail(env, { to: m.email, ...renderReminder({ subs, profiles }, m.email), footer: FOOTER });
-        // The daily cap: nobody else could get it either, so the turn stays with this moderator.
-        if (!ok) return;
+        if (await sendEmail(env, { to: m.email, ...renderReminder({ subs, profiles }, m.email), footer: FOOTER, reserve: ALERT_ROOM })) reached = m.id;
+        else capped = true;
+        break;
       } catch (e) {
         console.error(`[moderator-rota] to user ${m.id} failed: ${e}`);
       }
-    }
-    if (ok) {
-      reached = m.id;
-      break;
-    }
-    skipped.push(`- ${m.display_name}: ${SITE}/admin/users/${m.id}/`);
+    } else noAddress = true;
+    skipped.push(`- ${m.display_name} (${m.email ? "the email could not be sent" : "no working email address"}): ${SITE}/admin/users/${m.id}/`);
   }
+  // At the cap nobody else could get it either, so the turn stays where it was.
   // With nobody reached, the next run starts again after the last moderator in the list.
-  const next = reached ?? turn[turn.length - 1].id;
-  await db.prepare("INSERT INTO site_settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2, updated_at = datetime('now')")
-    .bind(LAST_KEY, String(next)).run();
+  if (!capped)
+    await db.prepare("INSERT INTO site_settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2, updated_at = datetime('now')")
+      .bind(LAST_KEY, String(reached ?? turn[turn.length - 1].id)).run();
 
   if (skipped.length) {
-    const one = skipped.length === 1;
-    const text = `Today's review reminder could not go to ${one ? "this moderator" : "these moderators"}, because ${one ? "their account has" : "their accounts have"} no working email address:\n\n${skipped.join("\n")}\n\n${reached ? "It went to the next moderator in line instead." : `Nobody got it, so ${n} ${n === 1 ? "submission is" : "submissions are"} still waiting for review: ${SITE}/admin/`}\n\nAsk them to add or confirm an email address, or remove their moderator role.`;
+    const waiting = waitingCount(subs.length, profiles.length);
+    const text = `Today's review reminder could not go to ${skipped.length === 1 ? "this moderator" : "these moderators"}:\n\n${skipped.join("\n")}\n\n${reached ? "It went to the next moderator in line instead." : `Nobody got it, so ${waiting} ${n === 1 ? "is" : "are"} still waiting for review: ${SITE}/admin/`}${noAddress ? "\n\nAsk anyone without a working address to add or confirm one, or remove their moderator role." : ""}`;
     for (const to of await recipients(env)) {
       await sendEmail(env, { to, subject: "[EELSdb] Review reminder could not reach a moderator", text, footer: "You received this email because you are an administrator for eelsdb.eu." }).catch((e) =>
         console.error(`[moderator-rota] admin alert failed: ${e}`),
