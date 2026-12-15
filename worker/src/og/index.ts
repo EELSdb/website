@@ -12,9 +12,12 @@ export const og = new Hono<AppEnv>();
 type C = Context<AppEnv>;
 
 // Bump when the card design changes, so cached cards are not served after a deploy.
-const VERSION = "2";
+const VERSION = "3";
 const PUBLISHED = "status = 'published'";
-const SPECTRUM_FILE = `(SELECT r2_key FROM files WHERE spectrum_id = s.id AND role IN ('legacy', 'msa') AND lower(filename) GLOB '*.[mt][sx][at]' ORDER BY role = 'legacy' DESC LIMIT 1)`;
+const SPECTRUM_FILE = `(SELECT r2_key FROM files WHERE spectrum_id = s.id
+  AND ((role IN ('legacy', 'msa') AND lower(filename) GLOB '*.[mt][sx][at]')
+    OR (role IN ('legacy', 'original') AND lower(filename) GLOB '*.xdi'))
+  ORDER BY role = 'legacy' DESC, role = 'msa' DESC LIMIT 1)`;
 
 /** Fixed pages that are not in the docs: their card title and description. */
 export const PAGE_CARDS: Record<string, { title: string; description: string; url: string }> = {
@@ -99,7 +102,7 @@ og.get("/spectra/:file{.+\\.png}", (c) =>
 );
 
 // Bump when the summary-email plots change.
-const EMAIL_SUMMARY_VERSION = "1";
+const EMAIL_SUMMARY_VERSION = "2";
 
 og.get("/email-summaries/:kind{plot|tile}/:file{.+\\.png}", (c) =>
   cached(

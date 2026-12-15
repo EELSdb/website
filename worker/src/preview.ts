@@ -1,3 +1,5 @@
+// @ts-expect-error plain browser module, no types
+import { parseSpectrum as parse } from "../public/parse-spectrum.js";
 import BINDING from "../public/eels_binding_energies.json";
 import XRAY from "../public/xray_edges.json";
 
@@ -5,38 +7,7 @@ type EdgeTable = Record<string, Record<string, { "onset_energy (eV)": number; re
 const ONSETS = BINDING.elements as EdgeTable;
 const XRAY_EDGES = XRAY.elements as EdgeTable;
 
-/** Spectrum file text to [energy, counts]. Keep in step with parseSpectrum() in public/spectrum.js. */
-export function parseSpectrum(text: string): [number[], number[]] {
-  const header: Record<string, string> = {};
-  const x: number[] = [];
-  const y: number[] = [];
-  let inData = false;
-  for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
-    if (!line) continue;
-    if (line.startsWith("#")) {
-      const m = line.match(/^#([A-Z0-9 -]+?)\s*:\s*(.*)$/i);
-      if (m) header[m[1].trim().toUpperCase()] = m[2].trim();
-      if (/^#SPECTRUM/i.test(line)) inData = true;
-      if (/^#ENDOFDATA/i.test(line)) break;
-      continue;
-    }
-    if (!/^[-+.\d]/.test(line)) continue;
-    const nums = line.split(/[\s,;]+/).filter(Boolean).map(Number);
-    if (nums.some(Number.isNaN)) continue;
-    if (inData && (header.DATATYPE || "").toUpperCase() === "Y") y.push(...nums);
-    else if (nums.length >= 2) {
-      x.push(nums[0]);
-      y.push(nums[1]);
-    }
-  }
-  if (!x.length) {
-    const offset = parseFloat(header.OFFSET) || 0;
-    const step = parseFloat(header.XPERCHAN) || 1;
-    for (let i = 0; i < y.length; i++) x.push(offset + step * i);
-  }
-  const order = x.map((_, i) => i).sort((a, b) => x[a] - x[b]);
-  return [order.map((i) => x[i]), order.map((i) => y[i])];
-}
+export const parseSpectrum: (text: string) => [number[], number[]] = parse;
 
 /**
  * Major edges of the elements inside [e0, e1]. Subshells of one shell within 10 eV share a marker at the lowest onset
@@ -90,7 +61,9 @@ export function makePreview(text: string): Preview | null {
   return { e: [x[0], x[x.length - 1]], y: means.map((v) => Math.round(((v - lo) / span) * 100)) };
 }
 
-type PreviewRow = { id: number; file: string | null; preview: string | null; preview_key: string | null };
+type PreviewRow = { id: number; type: string; file: string | null; preview: string | null; preview_key: string | null };
+// Rebuild cached XAS traces that may have used column two, including XDI saved as text.
+const previewKey = (r: PreviewRow) => r.type === "xrayabs" && r.file && !/\.e?msa$/i.test(r.file) ? `xdi:${r.file}` : r.file;
 // ponytail: fills at most this many missing thumbnails per request, to bound the work in one page view; the rest fill on later visits.
 const FILL_PER_REQUEST = 40;
 
@@ -103,7 +76,7 @@ export async function previews(env: { DB: D1Database; FILES: R2Bucket }, ctx: { 
   const stale: PreviewRow[] = [];
   for (const r of rows) {
     if (!r.file) continue;
-    if (r.preview_key !== r.file) stale.push(r);
+    if (r.preview_key !== previewKey(r)) stale.push(r);
     else if (r.preview) out.set(r.id, JSON.parse(r.preview));
   }
   const built = await Promise.all(
@@ -116,7 +89,7 @@ export async function previews(env: { DB: D1Database; FILES: R2Bucket }, ctx: { 
   if (built.length)
     ctx.waitUntil(
       env.DB.batch(
-        built.map(({ r, p }) => env.DB.prepare("UPDATE spectra SET preview = ?, preview_key = ? WHERE id = ?").bind(p && JSON.stringify(p), r.file, r.id)),
+        built.map(({ r, p }) => env.DB.prepare("UPDATE spectra SET preview = ?, preview_key = ? WHERE id = ?").bind(p && JSON.stringify(p), previewKey(r), r.id)),
       ),
     );
   return out;
