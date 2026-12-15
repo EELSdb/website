@@ -39,7 +39,7 @@ const href = (key: string) => `/${key.split("/").map(encodeURIComponent).join("/
 // Downloads that are text, so the dialog can copy them to the clipboard.
 const TEXT_FILE = /\.(msa|emsa|txt|csv|json|xdi|dat|xmu|nor|xas|os)$/i;
 // Formats spectrum.js can parse for the plot.
-export const PLOTTABLE = /\.(msa|emsa|txt|csv)$/i;
+export const PLOTTABLE = /\.(msa|emsa|txt|csv|xdi)$/i;
 const VERSIONED = new Set(["msa", "csv", "json", "xdi"]);
 
 const yesNo = (v: unknown) => (v === null || v === undefined ? null : Number(v) ? "Yes" : "No");

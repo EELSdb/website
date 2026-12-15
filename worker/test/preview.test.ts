@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { majorEdges, makePreview } from "../src/preview";
+import { majorEdges, makePreview, parseSpectrum } from "../src/preview";
+
+it("keeps the first two columns of ordinary text and reads both MSA layouts", () => {
+  expect(parseSpectrum("# Column.2: energy\n# Column.3: mu\n7 40 9\n5;30;8")).toEqual([[5, 7], [30, 40]]);
+  expect(parseSpectrum("#DATATYPE: XY\n#SPECTRUM:\n2,4\n1,3\n#ENDOFDATA:\n3,5")).toEqual([[1, 2], [3, 4]]);
+  expect(parseSpectrum("#DATATYPE: Y\n#OFFSET: -1\n#XPERCHAN: 0.5\n#SPECTRUM:\n4,5,6")).toEqual([[-1, -0.5, 0], [4, 5, 6]]);
+});
 
 describe("makePreview", () => {
   it("averages into buckets and scales to 0–100", () => {

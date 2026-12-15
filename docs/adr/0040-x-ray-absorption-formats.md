@@ -48,5 +48,5 @@ When a file header holds an email address, the checks warn that it will be publi
 ## Consequences
 
 - `python/tests/test_xas_formats.py` covers each reader with a small file in its format. Real beamline files may still need more column names.
-- The page's own parser (`parseSpectrum`) reads only MSA and text. New uploads in these formats plot on the spectrum page through the MSA file made at review.
+- The Worker and the spectrum page share `parseSpectrum` for MSA, XDI and two-column text. New uploads normally plot through the MSA made at review. Stored XDI files, including variants kept as uploaded, use the same column rules as the submit form.
 - A Larch client for the EELSdb API needs only `downloads.xdi` and the existing search parameters.

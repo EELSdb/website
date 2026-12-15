@@ -1,4 +1,4 @@
-// A spectrum's data in other formats, converted on request from its stored MSA or two-column text file, and its
+// A spectrum's data in other formats, converted on request from its stored MSA, XDI or two-column text file, and its
 // stored HSPY file, so every format has an address made from the slug.
 import type { Context } from "hono";
 import type { AppEnv } from "../auth";

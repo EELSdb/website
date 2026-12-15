@@ -1,6 +1,7 @@
 // Spectrum page: plot the data file with uPlot and mark the edges of the spectrum's elements (exSpy onsets for EELS,
 // XrayDB edge energies for X-ray absorption).
 
+import { parseSpectrum } from "/parse-spectrum.js";
 import { processSpectrum } from "/process.js";
 import { toSpectrum, traceStrokes } from "/digitise.js";
 import { highlightPython, hyperspyCode } from "/snippet.js";
@@ -158,42 +159,6 @@ for (const button of document.querySelectorAll("[data-copy], [data-copy-text]"))
       if (target) getSelection().selectAllChildren(target);
     }
   });
-}
-
-/** Parse MSA (XY or Y) or two-column text into [energies, intensities]. */
-function parseSpectrum(text) {
-  const header = {};
-  const x = [];
-  const y = [];
-  let inData = false;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith("#")) {
-      const m = line.match(/^#([A-Z0-9 -]+?)\s*:\s*(.*)$/i);
-      if (m) header[m[1].trim().toUpperCase()] = m[2].trim();
-      if (/^#SPECTRUM/i.test(line)) inData = true;
-      if (/^#ENDOFDATA/i.test(line)) break;
-      continue;
-    }
-    if (!/^[-+.\d]/.test(line)) continue;
-    const nums = line.split(/[\s,;]+/).filter(Boolean).map(Number);
-    if (nums.some(Number.isNaN)) continue;
-    if (inData && (header.DATATYPE || "").toUpperCase() === "Y") {
-      y.push(...nums);
-    } else if (nums.length >= 2) {
-      x.push(nums[0]);
-      y.push(nums[1]);
-    }
-  }
-  if (!x.length) {
-    const offset = parseFloat(header.OFFSET) || 0;
-    const step = parseFloat(header.XPERCHAN) || 1;
-    for (let i = 0; i < y.length; i++) x.push(offset + step * i);
-  }
-  // uPlot needs increasing x.
-  const order = x.map((_, i) => i).sort((a, b) => x[a] - x[b]);
-  return [order.map((i) => x[i]), order.map((i) => y[i])];
 }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
